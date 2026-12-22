@@ -298,7 +298,7 @@ function usePower() {
     if (k) { const d = Math.hypot(k.x - p.x, k.y - p.y) || 1; k.hp = 1; knock(k, (k.x - p.x) / d, (k.y - p.y) / d, 3, true); p.sw = 0.2; p.ax = p.fx; p.ay = p.fy; shake = 0.25; hitStop = 0.1; } else ok = false;
   }
   else if (p.pu === 'bowl') things.push({ t: 'bowl', x: p.x + p.fx * 16, y: p.y + p.fy * 16, vx: p.fx * 290, vy: p.fy * 290, l: 2.4, seen: new Set() });
-  else if (p.pu === 'teeth') { const a = Math.atan2(p.fy, p.fx) + (rand() - 0.5) * 0.5; things.push({ t: 'teeth', x: p.x + p.fx * 14, y: p.y + p.fy * 14, vx: Math.cos(a) * 310, vy: Math.sin(a) * 310, bites: 12, l: 6.5 }); }
+  else if (p.pu === 'teeth') { const a = Math.atan2(p.fy, p.fx) + (rand() - 0.5) * 0.5; things.push({ t: 'teeth', x: p.x + p.fx * 14, y: p.y + p.fy * 14, vx: Math.cos(a) * 400, vy: Math.sin(a) * 400, bites: 14, l: 7 }); }
   else if (p.pu === 'bone') {
     const bx = p.x + p.fx * 170, by = Math.max(TOP, Math.min(BOT, p.y + p.fy * 170));
     things.push({ t: 'bone', x: bx, y: by, l: 7.5 }, { t: 'dog', x: p.x - 250, y: p.y, bx, by, l: 7, k: null, ph: 0, vx: 1 });
@@ -342,9 +342,9 @@ function updateThings(dt) {
       // the dentures do not chase anyone: they ricochet about and bite whatever they run into
       o.l -= dt; o.x += o.vx * dt; o.y += o.vy * dt;
       if (o.y < TOP - 20) { o.y = TOP - 20; o.vy = Math.abs(o.vy); } else if (o.y > BOT + 10) { o.y = BOT + 10; o.vy = -Math.abs(o.vy); }
-      if (o.x < p.x - 230) { o.x = p.x - 230; o.vx = Math.abs(o.vx); } else if (o.x > p.x + 260) { o.x = p.x + 260; o.vx = -Math.abs(o.vx); }
+      if (o.x < p.x - 170) { o.x = p.x - 170; o.vx = Math.abs(o.vx); } else if (o.x > p.x + 200) { o.x = p.x + 200; o.vx = -Math.abs(o.vx); }
       for (const k of kids) {
-        if (k.dead || Math.hypot(k.x - o.x, k.y - o.y) > 14) continue;
+        if (k.dead || Math.hypot(k.x - o.x, k.y - o.y) > 24) continue;
         const sp = Math.hypot(o.vx, o.vy) || 1; k.hp = 1; hit(k, o.vx / sp, o.vy / sp, 0.8); o.bites--;
         const a = Math.atan2(o.vy, o.vx) + Math.PI * (0.5 + rand()) * (rand() < 0.5 ? -1 : 1) * 0.6; o.vx = Math.cos(a) * sp; o.vy = Math.sin(a) * sp;
         break;

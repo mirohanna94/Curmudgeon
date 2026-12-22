@@ -15,3 +15,12 @@ Grudges, yo-yos and umbrella upgrades are saved in the browser on the device you
 When the game can reach its database, every player walks the same park for the day: the same characters in the same places, and a sample of the children each player knocked out stays on the ground for everyone else, drawn fainter than your own. A board shows who walked furthest. The park is cleared at midnight, Toronto time. Without a connection the game falls back to a random park of your own.
 
 The database is a Supabase project. Players can only reach it through two functions, `park_today` and `park_finish`; the tables themselves are closed. The key in `index.html` is the public one and is meant to be visible.
+
+## Walking together
+
+While you play today's park, other people playing at the same moment appear as faint old men with their names. A banner offers to walk together; if the other player accepts, the two of you share one park and one set of children.
+
+The player who sent the invitation is the host: that phone runs the children and sends their positions about ten times a second over Supabase Realtime broadcast channels. The guest moves his own man locally and reports where he is. If either goes home, the walk ends for both. If the connection drops for five seconds, each carries on alone.
+
+Adding `?localnet=1` to the address swaps the network for the browser's `BroadcastChannel`, so two tabs on one machine can be tested against each other without a server.
+

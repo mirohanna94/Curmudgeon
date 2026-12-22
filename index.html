@@ -22,7 +22,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
 <canvas id="c" aria-label="Curmudgeon, a game drawn in black ink. Left thumb walks, he swings on his own."></canvas>
 <script>
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const BUILD = 'build 2026-12-22 15:52';
+const BUILD = 'build 2026-12-22 16:19';
 const INK = '#111', LW = 1.1, TOP = -220, BOT = 140;
 let W, H, S, VW, VH, dpr;
 
@@ -157,7 +157,7 @@ function rpc(fn, body) {
 }
 function gotPark(d) {
   if (!d || !d.day) return;
-  park = d;
+  park = d; loadNet();
   shared = (d.bodies || []).filter(b => b.p && b.p.length === 33).map(b => {
     const P = new Float32Array(33);
     for (let i = 0; i < 33; i += 3) { P[i] = b.x + b.p[i] / 10; P[i + 1] = b.y + b.p[i + 1] / 10; P[i + 2] = Math.max(0, b.p[i + 2] / 10); }
@@ -173,6 +173,157 @@ function sendRun() {
     x: Math.round((((b.x % LAP) + LAP) % LAP) * 10) / 10, y: Math.round(b.y * 10) / 10,
     p: Array.from(b.P, (v, i) => Math.round((i % 3 === 0 ? v - b.x : i % 3 === 1 ? v - b.y : v) * 10)), t: b.tier || 0, s: b.sc || 1, l: !!b.lump }));
   try { rpc('park_finish', { p_a: META.name[0], p_b: META.name[1], p_dist: Math.floor(maxX / 20), p_kids: ko, p_bodies }).then(gotPark).catch(() => {}); } catch (e) {}
+}
+// ---------- walking together: other players live in the same park, and co-op by invitation ----------
+// One phone (the host, who sent the invitation) runs the children. The guest moves his own man, sends where
+// he is, and is sent back where everything else is about ten times a second.
+const myId = Math.random().toString(36).slice(2, 10);
+let net = null, netLoading = false, others = {}, duo = null, p2 = null, kidSeq = 0, evs = [], inviteOut = null, inviteIn = null;
+let snapT = 0, lobbyT = 0, gT = 0, xoff = 0, overWhy = '', overDuo = false, hudBtns = [];
+const lobby = () => 'park-' + park.day;
+function makeNet() {
+  const ch = {};
+  if (/[?&]localnet/.test(location.search) && self.BroadcastChannel) return {
+    join(n, cb) { if (ch[n]) return; const c = new BroadcastChannel('cm-' + n); c.onmessage = e => cb(e.data); ch[n] = c; },
+    send(n, m) { if (ch[n]) ch[n].postMessage(m); },
+    leave(n) { if (ch[n]) { ch[n].close(); delete ch[n]; } }
+  };
+  if (!self.supabase) return null;
+  const sb = self.supabase.createClient(SB, SBK, { realtime: { params: { eventsPerSecond: 40 } } });
+  return {
+    join(n, cb) { if (ch[n]) return; const c = sb.channel(n, { config: { broadcast: { self: false } } }); c.on('broadcast', { event: 'm' }, e => cb(e.payload)); c.subscribe(); ch[n] = c; },
+    send(n, m) { if (ch[n]) ch[n].send({ type: 'broadcast', event: 'm', payload: m }); },
+    leave(n) { if (ch[n]) { sb.removeChannel(ch[n]); delete ch[n]; } }
+  };
+}
+function startNet() { try { if (net || !park) return; net = makeNet(); if (net) net.join(lobby(), onLobby); } catch (e) { net = null; } }
+function loadNet() {
+  if (net || netLoading || !park) return;
+  try {
+    if (/[?&]localnet/.test(location.search)) return startNet();
+    netLoading = true;
+    const el = document.createElement('script'); el.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'; el.onload = startNet; document.head.appendChild(el);
+  } catch (e) {}
+}
+function withActor(a, f) {
+  const P0 = p, U0 = { ...WEAP[0] };
+  p = a; if (a.U) Object.assign(WEAP[0], a.U);
+  try { f(); } finally { p = P0; Object.assign(WEAP[0], U0); }
+}
+function onLobby(m) {
+  if (!m || m.id === myId) return;
+  if (m.t === 's') {
+    const o = others[m.id] || (others[m.id] = { x: m.x, y: m.y, walk: 0 });
+    Object.assign(o, { id: m.id, a: m.a, b: m.b, tx: m.x, ty: m.y, fx: m.fx, fy: m.fy, w: m.w, mv: m.mv, duo: m.duo, seen: clock });
+    return;
+  }
+  if (m.to !== myId) return;
+  const o = others[m.id] || {}, who = nameOf(o.a, o.b);
+  if (m.t === 'inv') {
+    if (duo || st === 'title' || st === 'stand' || st === 'over') net.send(lobby(), { t: 'no', id: myId, to: m.id });
+    else if (inviteOut && inviteOut.id === m.id) pair(m.id, myId < m.id);
+    else inviteIn = { id: m.id, l: 15 };
+  }
+  else if (m.t === 'acc') { if (inviteOut && inviteOut.id === m.id && !duo && st !== 'over' && st !== 'title') pair(m.id, true); }
+  else if (m.t === 'no') { if (inviteOut && inviteOut.id === m.id) { inviteOut = null; say(who + ' would rather not.'); } }
+}
+function pair(id, host) {
+  const o = others[id] || {}; inviteOut = inviteIn = null;
+  duo = { host, id, a: o.a, b: o.b, chan: 'duo-' + (host ? myId : id), last: clock, dmg: 0, byId: new Map() };
+  net.join(duo.chan, onDuo); evs = [];
+  const ox = o.tx != null ? o.tx : p.x, oy = o.ty != null ? o.ty : p.y;
+  p2 = { x: ox, y: oy, tx: ox, ty: oy, fx: 1, fy: 0, hp: 1e6, hpShown: 100, cd: 0.6, sw: 0, slamT: 0, ring: 0, weapon: o.w || 0, cdMul: 1, mv: 0, walk: 0, hurt: 0, slow: 1, cn: 0, zcd: 0, side: 1, U: null };
+  if (host) say(nameOf(o.a, o.b) + ' falls in beside him.');
+  else {
+    // he joins the other man's park: his own children are left behind, and he catches the other man up
+    kids = []; balls = []; things = []; puddles = []; shouts = [];
+    const nx = ox - 30; xoff = maxX - nx; p.x = nx; p.y = Math.max(TOP, Math.min(BOT, oy + 34));
+    say('He falls in beside ' + nameOf(o.a, o.b) + '.');
+  }
+}
+function endDuo() { if (duo && net) net.leave(duo.chan); duo = null; p2 = null; evs = []; }
+function onDuo(m) {
+  if (!duo || !m) return; duo.last = clock;
+  if (m.t === 'home') { goHome(nameOf(duo.a, duo.b) + ' has had enough.'); return; }
+  if (duo.host && m.t === 'g') Object.assign(p2, { tx: m.x, ty: m.y, fx: m.fx, fy: m.fy, mv: m.mv, weapon: m.w, cdMul: m.cd, U: m.U, ribs: m.ribs, hpShown: m.hp, taser: m.ts });
+  else if (duo.host && m.t === 'pu' && PU[m.pu]) withActor(p2, () => { p.pu = m.pu; p.zcd = 0; p.zmul = 1; p.fx = m.fx; p.fy = m.fy; usePower(); });
+  else if (!duo.host && m.t === 'snap') applySnap(m);
+}
+function applySnap(m) {
+  const h = m.h, byId = duo.byId, seen = new Set();
+  Object.assign(p2, { tx: h[0], ty: h[1], fx: h[2], fy: h[3], mv: h[4], weapon: h[5], hpShown: h[7], taser: h[8] }); if (h[6] && p2.sw <= 0) p2.sw = 0.2;
+  for (const a of m.k) {
+    let k = byId.get(a[0]);
+    if (!k) { k = { id: a[0], x: a[3], y: a[4], ph: Math.random() * 6, an: 0 }; byId.set(a[0], k); kids.push(k); }
+    k.type = a[1]; k.tier = a[2]; k.tx = a[3]; k.ty = a[4]; k.stun = a[5] ? 1 : 0; k.cling = !!a[6]; if (a[7] && !(k.an > 0)) k.an = 0.3; k.wait = a[8] ? 1 : 0; seen.add(a[0]);
+  }
+  for (const k of kids) if (!seen.has(k.id)) { k.gone = true; byId.delete(k.id); }
+  kids = kids.filter(k => !k.gone);
+  balls = m.b.map(a => ({ x: a[0], y: a[1], vx: a[2], vy: a[3], r: a[4], friendly: !!a[5], life: 1, dmg: 0 }));
+  puddles = m.u.map(a => ({ x: a[0], y: a[1], l: a[2] }));
+  things = m.th;
+  const d = m.g.dmg - duo.dmg; if (d > 0) { p.hp -= d; p.hurt = 0.2; } duo.dmg = m.g.dmg; p.slow = m.g.slow;
+  for (const e of m.ev) {
+    if (e[0] === 'k') knock({ id: e[1], x: e[6], y: e[7], type: e[8], tier: e[9] }, e[2], e[3], e[4], !!e[5]);
+    else if (e[0] === 'z') bolts.push({ pts: e[1], l: 0.24 });
+  }
+}
+// the guest's side of a shared walk: he moves and collects for himself, everything else is as he was told
+function updateGuest(dt) {
+  t += dt; moveMan(dt);
+  maxX = Math.max(maxX, p.x + xoff);
+  cam += (p.y * 0.8 - cam) * Math.min(1, dt * 4);
+  p.cd -= dt; p.sw -= dt;
+  if (p.cd <= 0) { const w = WEAP[p.weapon]; p.cd = w.cd * p.cdMul; p.sw = w.arc > 3 ? 0.3 : 0.2; p.ax = p.fx; p.ay = p.fy; if (w.kind === 'sides') { p.side = p.side === 1 ? -1 : 1; p.ax = -p.fy * p.side; p.ay = p.fx * p.side; } }
+  findNear(); p.zcd -= dt; rile -= dt;
+  for (const b of bolts) b.l -= dt; bolts = bolts.filter(b => b.l > 0);
+  updatePicks(dt); tickShouts(dt);
+  const f = Math.min(1, dt * 12);
+  for (const k of kids) { k.x += (k.tx - k.x) * f; k.y += (k.ty - k.y) * f; if (k.an > 0) k.an -= dt; }
+  for (const b of balls) { b.x += b.vx * dt; b.y += b.vy * dt; }
+  updateRags(dt); kids = kids.filter(k => !k.dead);
+  tickCoins(dt);
+  for (const q of puffs) q.l -= dt; puffs = puffs.filter(q => q.l > 0);
+  if (p.hp <= 0) goHome('');
+}
+const flat = o => { const q = {}; for (const key in o) { const v = o[key]; if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') q[key] = v; } return q; };
+function netTick(dt) {
+  if (!net || !park) return;
+  const out = st === 'title' || st === 'stand' || st === 'over';
+  for (const id in others) { const o = others[id]; if (clock - o.seen > 3.5) { delete others[id]; continue; } const f = Math.min(1, dt * 6); o.x += (o.tx - o.x) * f; o.y += (o.ty - o.y) * f; if (o.mv) o.walk += dt; }
+  if (inviteIn && ((inviteIn.l -= dt) <= 0 || !others[inviteIn.id])) inviteIn = null;
+  if (inviteOut && ((inviteOut.l -= dt) <= 0 || !others[inviteOut.id])) inviteOut = null;
+  if (!out && sharedRun && (lobbyT -= dt) <= 0) {
+    lobbyT = 0.35;
+    net.send(lobby(), { t: 's', id: myId, a: META.name[0], b: META.name[1], x: Math.round(p.x), y: Math.round(p.y), fx: Math.round(p.fx * 100) / 100, fy: Math.round(p.fy * 100) / 100, w: p.weapon, mv: p.mv > 0.5 ? 1 : 0, duo: duo ? 1 : 0 });
+  }
+  if (!duo) return;
+  const f = Math.min(1, dt * 12); p2.x += (p2.tx - p2.x) * f; p2.y += (p2.ty - p2.y) * f; if (p2.mv) p2.walk += dt; if (!duo.host) p2.sw -= dt;
+  if (clock - duo.last > 5) {
+    const who = nameOf(duo.a, duo.b);
+    if (!duo.host) { for (const k of kids) { Object.assign(k, { spd: 90, at: 0.5, st: 2, hp: k.tier === 2 ? 2 : 1, cling: false }); kidSeq = Math.max(kidSeq, k.id); } balls = []; things = []; }
+    endDuo(); say('He has lost sight of ' + who + '. He walks on alone.'); return;
+  }
+  if (duo.host && (snapT -= dt) <= 0) {
+    snapT = 0.1;
+    net.send(duo.chan, { t: 'snap',
+      h: [Math.round(p.x), Math.round(p.y), Math.round(p.fx * 100) / 100, Math.round(p.fy * 100) / 100, p.mv > 0.5 ? 1 : 0, p.weapon, p.sw > 0 ? 1 : 0, Math.round(p.hp), p.pu === 'taser' ? 1 : 0],
+      k: kids.map(k => [k.id, k.type, k.tier, Math.round(k.x), Math.round(k.y), k.stun > 0 ? 1 : 0, k.cling ? 1 : 0, k.an > 0 ? 1 : 0, k.wait > 0 ? 1 : 0]),
+      b: balls.map(b => [Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy), b.r, b.friendly ? 1 : 0]),
+      u: puddles.map(u => [Math.round(u.x), Math.round(u.y), Math.round(u.l * 10) / 10]),
+      th: things.map(flat), g: { dmg: Math.round(duo.dmg), slow: p2.slow || 1 }, ev: evs.splice(0) });
+  }
+  if (!duo.host && (gT -= dt) <= 0) {
+    gT = 0.08; const w = WEAP[0];
+    net.send(duo.chan, { t: 'g', x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, fx: Math.round(p.fx * 100) / 100, fy: Math.round(p.fy * 100) / 100, mv: p.mv > 0.5 ? 1 : 0, w: p.weapon, cd: p.cdMul,
+      U: { r: w.r, arc: w.arc, cd: w.cd, pw: w.pw }, ribs: lv('ribs'), hp: Math.round(p.hp), ts: p.pu === 'taser' ? 1 : 0 });
+  }
+}
+function invite(id) { inviteOut = { id, l: 12 }; net.send(lobby(), { t: 'inv', id: myId, to: id }); }
+function answer(yes) {
+  const id = inviteIn.id;
+  if (yes && others[id]) { net.send(lobby(), { t: 'acc', id: myId, to: id }); pair(id, false); }
+  else { net.send(lobby(), { t: 'no', id: myId, to: id }); inviteIn = null; }
 }
 // every run deals the characters out in a different order, at different spots
 let NPCS = [], seed = 0;
@@ -212,6 +363,7 @@ let joy = null;
 const keys = {};
 
 function reset() {
+  endDuo(); xoff = 0; overWhy = ''; overDuo = false; inviteIn = inviteOut = null;
   sharedRun = !!park; sent = false;
   deal(); applyUmbrella(); runG = 0; runT = 0; gMeter = 0;
   p = { x: 0, y: (TOP + BOT) / 2, fx: 1, fy: 0, dir: 1, hp: 100, sw: 0, cd: 0, weapon: 0, walk: 0, spd: 72, cdMul: 1, mv: 0, hurt: 0, slamT: 0, ring: 0, ax: 1, ay: 0, pu: null, zcd: 0, zmax: 6, zmul: 1, mag: 110 };
@@ -240,13 +392,14 @@ function spawn() {
     else if (q < 0.50) { if (maxX > 1000) k.type = 5; }
     else if (q < 0.58) { if (maxX > 250) k.type = 6; }
   }
+  k.id = ++kidSeq;
   k.hp = k.tier === 2 ? 2 : 1;
   k.spd = 70 + rand() * 30 + Math.min(45, maxX / 320) + (k.tier === 1 ? 18 : k.tier === 2 ? 8 : 0);
   if (rile > 0) k.spd *= 1.35;
   if (k.type === 6) k.spd = 56;
   if (k.type === 5) k.spd = 96;
   kids.push(k);
-  if (k.type === 5) for (let i = 0; i < 4; i++) kids.push({ ...k, ph: rand() * 6, x: k.x + rand() * 50 - 25, y: k.y + rand() * 50 - 25 });
+  if (k.type === 5) for (let i = 0; i < 4; i++) kids.push({ ...k, id: ++kidSeq, ph: rand() * 6, x: k.x + rand() * 50 - 25, y: k.y + rand() * 50 - 25 });
 }
 
 function hit(k, dx, dy, pw) {
@@ -286,7 +439,7 @@ function attack() {
   // the walking frame lifts first; the blow lands when it comes back down
   else if (w.arc > 3) { p.cd = w.cd * p.cdMul; p.sw = 0.3; p.slamT = 0.28; }
   else if (w.kind === 'melee') swing();
-  else { p.cd = w.cd * p.cdMul; p.sw = 0.2; things.push({ t: 'slip', ox: p.x, oy: p.y, dx: p.fx, dy: p.fy, a: 0, x: p.x, y: p.y, seen: new Set() }); }
+  else { p.cd = w.cd * p.cdMul; p.sw = 0.2; things.push({ t: 'slip', ox: p.x, oy: p.y, dx: p.fx, dy: p.fy, a: 0, x: p.x, y: p.y, seen: new Set(), own: p }); }
 }
 
 function usePower() {
@@ -321,15 +474,29 @@ function zap() {
     cx = best.x; cy = best.y; r = 85;
   }
   if (pts.length < 2) { bolts.push({ pts: [pts[0], [p.x + p.fx * 44, p.y + p.fy * 44]], l: 0.1 }); return false; }
-  bolts.push({ pts, l: 0.24 }); shake = 0.2; hitStop = 0.09; return true;
+  bolts.push({ pts, l: 0.24 }); shake = 0.2; hitStop = 0.09;
+  if (duo && duo.host) evs.push(['z', pts.map(q => [Math.round(q[0]), Math.round(q[1])])]);
+  return true;
 }
 
+function updatePicks(dt) {
+  if (p.x > nextPick - 900) { picks.push({ x: nextPick, y: TOP + 30 + rand() * (BOT - TOP - 60), w: 1 + Math.floor(rand() * 4), r: rand() * 6 }); nextPick += 800 + rand() * 500; }
+  for (const c of picks) {
+    const d = Math.hypot(c.x - p.x, c.y - p.y);
+    if (c.wait) { if (d > 45) c.wait = false; continue; }
+    if (d < 22 && c.w !== p.weapon && st === 'play') { pickC = c; st = 'pick'; modalT = 0; joy = null; break; }
+  }
+  picks = picks.filter(c => !c.done);
+  if (picks.length > 14) picks.shift();
+  if (toast) { toast.l -= dt; if (toast.l <= 0) toast = null; }
+}
 function updateThings(dt) {
   for (const o of things) {
     if (o.t === 'slip') {
       o.a += dt * 2.7; const f = Math.min(1, o.a / Math.PI), px = o.x, py = o.y;
-      o.x = o.ox + (p.x - o.ox) * f + o.dx * Math.sin(o.a) * 210 - o.dy * Math.sin(o.a * 2) * 45;
-      o.y = o.oy + (p.y - o.oy) * f + o.dy * Math.sin(o.a) * 210 + o.dx * Math.sin(o.a * 2) * 45;
+      const ow = o.own || p;
+      o.x = o.ox + (ow.x - o.ox) * f + o.dx * Math.sin(o.a) * 210 - o.dy * Math.sin(o.a * 2) * 45;
+      o.y = o.oy + (ow.y - o.oy) * f + o.dy * Math.sin(o.a) * 210 + o.dx * Math.sin(o.a * 2) * 45;
       const mx = o.x - px, my = o.y - py, m = Math.hypot(mx, my) || 1;
       for (const k of kids) if (!k.dead && !o.seen.has(k) && Math.hypot(k.x - o.x, k.y - o.y) < 16) { o.seen.add(k); hit(k, mx / m, my / m, 1); }
       if (o.a >= Math.PI) o.done = true;
@@ -374,19 +541,12 @@ function updateThings(dt) {
     }
   }
   things = things.filter(o => !o.done);
-  if (p.x > nextPick - 900) { picks.push({ x: nextPick, y: TOP + 30 + rand() * (BOT - TOP - 60), w: 1 + Math.floor(rand() * 4), r: rand() * 6 }); nextPick += 800 + rand() * 500; }
-  for (const c of picks) {
-    const d = Math.hypot(c.x - p.x, c.y - p.y);
-    if (c.wait) { if (d > 45) c.wait = false; continue; }
-    if (d < 22 && c.w !== p.weapon) { pickC = c; st = 'pick'; modalT = 0; joy = null; break; }
-  }
-  picks = picks.filter(c => !c.done);
-  if (picks.length > 14) picks.shift();
-  if (toast) { toast.l -= dt; if (toast.l <= 0) toast = null; }
+  updatePicks(dt);
 }
 
 function knock(k, dx, dy, pw, flat) {
   k.dead = true; ko++;
+  if (duo && duo.host) evs.push(['k', k.id, Math.round(dx * 100) / 100, Math.round(dy * 100) / 100, pw, flat ? 1 : 0, Math.round(k.x), Math.round(k.y), k.type, k.tier]);
   if (++gMeter >= grudgeNeed()) { gMeter = 0; META.g++; META.life++; runG++; save(); say('He adds one to the list. Grudges: ' + META.g + '.'); }
   const sp = 230 * pw * (0.8 + rand() * 0.4), vz = flat ? 85 : 250 + rand() * 150 * pw;
   const P = new Float32Array(33), Q = new Float32Array(33), sc = k.type === 5 ? 0.62 : 1;
@@ -426,7 +586,7 @@ function updateRags(dt) {
     const hvx = (P[6] - Q[6]) / RH, hvy = (P[7] - Q[7]) / RH, sp = Math.hypot(hvx, hvy, (P[8] - Q[8]) / RH);
     const hs = Math.hypot(P[0] - Q[0], P[1] - Q[1], P[2] - Q[2]) / RH;
     r.age += dt; r.still = Math.max(sp, hs) < 14 ? r.still + dt : 0;
-    if (r.pw > 0.4 && P[8] < 16 && sp > 110) {
+    if (r.pw > 0.4 && P[8] < 16 && sp > 110 && !(duo && !duo.host)) {
       for (const k of kids) {
         if (!k.dead && Math.hypot(k.x - P[6], k.y - P[7]) < 13) {
           const h = Math.hypot(hvx, hvy) || 1;
@@ -500,7 +660,11 @@ function findNear() {
 }
 
 function action() {
-  if (!near) { usePower(); return; }
+  if (!near) {
+    // walking as the guest, his button is pressed here but happens in the other man's park
+    if (duo && !duo.host) { if (p.pu && p.zcd <= 0) { net.send(duo.chan, { t: 'pu', pu: p.pu, fx: p.fx, fy: p.fy }); p.zmax = PU[p.pu].cd * p.zmul; p.zcd = p.zmax; } return; }
+    usePower(); return;
+  }
   const n0 = near; near = null; joy = null; modalT = 0;
   if (n0.type === 'bench') {
     usedBench[n0.i] = 1; const bb = benchAt(n0.i); p.x = bb.x - 5; p.y = bb.y; p.fx = -1; p.fy = 0; p.mv = 0; p.sw = 0;
@@ -542,14 +706,14 @@ function swatVendor() {
   say('$' + got + ' falls out. "Get him," says the hot dog boy, from the ground.');
 }
 
-function update(dt) {
-  t += dt;
+function moveMan(dt) {
   let jx = 0, jy = 0;
   if (joy) { jx = (joy.x - joy.ox) / 34; jy = (joy.y - joy.oy) / 34; }
   if (keys.ArrowLeft || keys.a) jx -= 1;
   if (keys.ArrowRight || keys.d) jx += 1;
   if (keys.ArrowUp || keys.w) jy -= 1;
   if (keys.ArrowDown || keys.s) jy += 1;
+  if (st !== 'play') { jx = 0; jy = 0; }
   const jm = Math.hypot(jx, jy);
   if (jm > 1) { jx /= jm; jy /= jm; }
   [jx, jy] = [-jy, jx];
@@ -562,8 +726,8 @@ function update(dt) {
     if (Math.abs(jy) > 0.1) p.dir = jy > 0 ? 1 : -1;
     p.walk += dt;
   }
-  maxX = Math.max(maxX, p.x);
-  cam += (p.y * 0.8 - cam) * Math.min(1, dt * 4);
+}
+function tickAttack(dt) {
   p.cd -= dt; p.sw -= dt; if (p.ring > 0) p.ring -= dt;
   if (p.slamT > 0) {
     p.slamT -= dt;
@@ -574,13 +738,9 @@ function update(dt) {
       p.ring = 0.24; shake = Math.max(shake, 0.12);
     }
   }
-
-  findNear();
-  p.zcd -= dt; rile -= dt;
-  for (const b of bolts) b.l -= dt;
-  bolts = bolts.filter(b => b.l > 0);
   if (p.cd <= 0) attack();
-  updateThings(dt);
+}
+function tickShouts(dt) {
   shoutT -= dt;
   if (shoutT <= 0) {
     const c = kids.filter(k => k.x > p.x - 40 && Math.hypot(k.x - p.x, k.y - p.y) < 340);
@@ -592,26 +752,59 @@ function update(dt) {
   }
   for (const sh of shouts) { sh.l -= dt; if (!sh.k.dead) { sh.x = sh.k.x; sh.y = sh.k.y; } else sh.l = Math.min(sh.l, 0.35); }
   shouts = shouts.filter(sh => sh.l > 0);
+}
+function tickCoins(dt) {
+  // coins near him slide over on their own; the magnet reaches much further, into the pond too
+  coins = coins.filter(c => {
+    const dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy) || 1;
+    if (d < 16) { if (c.toy) { META.t++; runT++; save(); say('He confiscates a yo-yo. He has ' + META.t + '.'); } else money += c.v || 1; return false; }
+    if (d < p.mag) { const sp = Math.min(d, (p.mag > 200 ? 420 : 300) * dt); c.x += dx / d * sp; c.y += dy / d * sp; }
+    return true;
+  });
+}
+function goHome(why) {
+  if (st === 'over') return;
+  if (duo && !why && net) net.send(duo.chan, { t: 'home' });
+  overWhy = why; overDuo = !!duo; endDuo();
+  p.hp = Math.max(0, p.hp); st = 'over'; modalT = 0; joy = null; sendRun();
+}
+function update(dt) {
+  t += dt;
+  moveMan(dt);
+  maxX = Math.max(maxX, p.x);
+  cam += (p.y * 0.8 - cam) * Math.min(1, dt * 4);
+  tickAttack(dt);
+  if (p2 && duo && duo.host) withActor(p2, () => tickAttack(dt));
+
+  findNear();
+  p.zcd -= dt; rile -= dt;
+  for (const b of bolts) b.l -= dt;
+  bolts = bolts.filter(b => b.l > 0);
+  updateThings(dt);
+  tickShouts(dt);
   spawnT -= dt;
+  const P0 = p, A = duo && duo.host && p2 ? [P0, p2] : [P0];
   if (spawnT <= 0 && kids.length < 70) {
-    spawn();
-    spawnT = Math.max(0.3, 1.7 - maxX / 12000) * (0.6 + rand() * 0.8) * (rile > 0 ? 0.6 : 1);
+    if (A.length > 1 && rand() < 0.5) p = p2;
+    spawn(); p = P0;
+    spawnT = Math.max(0.3, 1.7 - maxX / 12000) * (0.6 + rand() * 0.8) * (rile > 0 ? 0.6 : 1) * (A.length > 1 ? 0.62 : 1);
   }
 
-  let clingN = 0;
+  for (const a of A) a.cn = 0;
   for (const k of kids) {
+    p = k.cling && k.cl && A.includes(k.cl) ? k.cl : A.length > 1 && Math.hypot(p2.x - k.x, p2.y - k.y) < Math.hypot(P0.x - k.x, P0.y - k.y) ? p2 : P0;
     const dx = p.x - k.x, dy = p.y - k.y, d = Math.hypot(dx, dy) || 1;
     if (k.an > 0) k.an -= dt;
     if (k.stun > 0) { k.stun -= dt; continue; }
     if (k.cling) {
-      k.ca += dt * 0.7; k.x = p.x + Math.cos(k.ca) * 9; k.y = p.y + Math.sin(k.ca) * 9; clingN++;
+      k.ca += dt * 0.7; k.x = p.x + Math.cos(k.ca) * 9; k.y = p.y + Math.sin(k.ca) * 9; p.cn++;
       k.at -= dt; if (k.at <= 0) { p.hp -= 1; k.at = 1.2; p.hurt = 0.1; }
       continue;
     }
     if (d < 12) { k.x = p.x - dx / d * 12; k.y = p.y - dy / d * 12; }
     if (k.type === 5) {
       k.x += dx / d * k.spd * dt; k.y += dy / d * k.spd * dt;
-      if (d < 15) { k.cling = true; k.ca = Math.atan2(-dy, -dx); k.at = 0.6; }
+      if (d < 15) { k.cling = true; k.cl = p; k.ca = Math.atan2(-dy, -dx); k.at = 0.6; }
     } else if (k.type === 3) {
       if (k.wait > 0) { k.wait -= dt; if (k.wait <= 0) { k.vx = dx / d; k.vy = dy / d; } }
       else {
@@ -640,7 +833,8 @@ function update(dt) {
   }
   for (const u of puddles) u.l -= dt;
   puddles = puddles.filter(u => u.l > 0);
-  p.slow = (1 - Math.min(0.6, clingN * 0.12)) * (puddles.some(u => Math.hypot(u.x - p.x, u.y - p.y) < 34) ? 0.55 : 1);
+  p = P0;
+  for (const a of A) a.slow = (1 - Math.min(0.6, a.cn * 0.12)) * (puddles.some(u => Math.hypot(u.x - a.x, u.y - a.y) < 34) ? 0.55 : 1);
   for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) {
     const a = kids[i], b = kids[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
     if (d2 < 144 && d2 > 0.01 && !a.cling && !b.cling) {
@@ -658,26 +852,24 @@ function update(dt) {
           hit(k, b.vx / sp, b.vy / sp, 0.9); b.life = 0; break;
         }
       }
-    } else {
+    } else for (const a of A) {
+      if (b.friendly || b.life <= 0) break;
+      p = a;
       const bx = b.x - p.x, by = b.y - p.y, bd = Math.hypot(bx, by) || 1;
-      if (p.weapon === 0 && lv('ribs') && bd < 26 && cone(bx, by, 1.05)) { const sp = Math.hypot(b.vx, b.vy) * 1.3; b.vx = bx / bd * sp; b.vy = by / bd * sp; b.friendly = true; b.life = 2; puffs.push({ x: b.x, y: b.y, l: 0.12 }); }
+      if (p.weapon === 0 && (p.ribs != null ? p.ribs : lv('ribs')) && bd < 26 && cone(bx, by, 1.05)) { const sp = Math.hypot(b.vx, b.vy) * 1.3; b.vx = bx / bd * sp; b.vy = by / bd * sp; b.friendly = true; b.life = 2; puffs.push({ x: b.x, y: b.y, l: 0.12 }); }
       else if (bd < 12) { p.hp -= b.dmg; b.life = 0; p.hurt = 0.2; }
     }
   }
+  p = P0;
+  if (A.length > 1) { duo.dmg += 1e6 - p2.hp; p2.hp = 1e6; }
   updateRags(dt);
   kids = kids.filter(k => !k.dead);
   balls = balls.filter(b => b.life > 0);
-  // coins near him slide over on their own; the magnet reaches much further, into the pond too
-  coins = coins.filter(c => {
-    const dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy) || 1;
-    if (d < 16) { if (c.toy) { META.t++; runT++; save(); say('He confiscates a yo-yo. He has ' + META.t + '.'); } else money += c.v || 1; return false; }
-    if (d < p.mag) { const sp = Math.min(d, (p.mag > 200 ? 420 : 300) * dt); c.x += dx / d * sp; c.y += dy / d * sp; }
-    return true;
-  });
+  tickCoins(dt);
   for (const f of puffs) f.l -= dt;
   puffs = puffs.filter(f => f.l > 0);
 
-  if (p.hp <= 0) { p.hp = 0; st = 'over'; modalT = 0; joy = null; sendRun(); }
+  if (p.hp <= 0) goHome('');
 }
 
 // ---------- drawing ----------
@@ -1140,6 +1332,17 @@ function teen(down) {
   ctx.lineWidth = B; ctx.restore();
 }
 
+function nameTag(x, y, text, alpha) {
+  const q = proj(x, y, 74); if (!q) return;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.font = 'italic 11px Georgia,serif'; ctx.textAlign = 'center';
+  ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.strokeText(text, q.x, q.y); ctx.fillStyle = INK; ctx.fillText(text, q.x, q.y); ctx.restore();
+}
+function drawOther(o, alpha, name) {
+  const v = viewOf(o.fx || 1, o.fy || 0, o.x);
+  ctx.globalAlpha = alpha; manAt(o.x, o.y, v[0], v[1], o.walk || 0, { w: o.weapon != null ? o.weapon : (o.w || 0), sw: o.sw || 0, mv: o.mv || 0, taser: o.taser }); ctx.globalAlpha = 1;
+  nameTag(o.x, o.y, name, Math.min(1, alpha + 0.25));
+}
+
 function drawVendor(v, down) {
   drawProp(v.x, v.y, () => {
     const B = ctx.lineWidth;
@@ -1323,6 +1526,8 @@ function drawWorld() {
   const side = WEAP[p.weapon].kind === 'sides', vx = p.sw > 0 && !side ? p.ax : p.fx, vy = p.sw > 0 && !side ? p.ay : p.fy;
   const pv = viewOf(vx, vy, p.x);
   list.push({ x: p.x, y: p.y, f: () => manAt(p.x, p.y, pv[0], pv[1], p.walk, { w: p.weapon, sw: p.sw, mv: p.mv, hurt: p.hurt, taser: p.pu === 'taser', rage: Math.max(0, Math.min(1, (50 - p.hp) / 45)) }) });
+  if (p2 && duo) list.push({ x: p2.x, y: p2.y, f: () => drawOther(p2, 1, nameOf(duo.a, duo.b)) });
+  if (sharedRun) for (const id in others) { const o = others[id]; if (duo && id === duo.id) continue; list.push({ x: o.x, y: o.y, f: () => drawOther(o, 0.4, nameOf(o.a, o.b)) }); }
   for (const o of list) o.d = dep(o.x, o.y);
   list.sort((a, b) => b.d - a.d);
   for (const o of list) o.f();
@@ -1381,7 +1586,21 @@ function drawHud() {
   ctx.fillText(WEAP[p.weapon].name + (rile > 0 ? '  \u00b7  the children are riled (' + Math.ceil(rile) + ')' : ''), 16, 62);
   ctx.textAlign = 'right'; ctx.fillText('grudge ' + gMeter + '/' + grudgeNeed() + (runT ? '  \u00b7  yo-yos +' + runT : ''), VW - 16, 64); ctx.textAlign = 'left';
   ctx.strokeStyle = INK; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(VW / 2, 34, 15, 0, 6.3); ctx.stroke(); ctx.lineWidth = 1.6; line(VW / 2 - 3.5, 28, VW / 2 - 3.5, 40); line(VW / 2 + 3.5, 28, VW / 2 + 3.5, 40); ctx.lineWidth = LW;
-  if (toast) { ctx.textAlign = 'center'; ctx.font = 'italic 14px Georgia,serif'; ctx.globalAlpha = Math.min(1, toast.l / 0.4); ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.strokeText(toast.text, VW / 2, 96); ctx.fillText(toast.text, VW / 2, 96); ctx.globalAlpha = 1; ctx.strokeStyle = INK; }
+  // who else is about: a partner's patience, an invitation to answer, or someone to ask
+  hudBtns = []; let ty = 96;
+  ctx.textAlign = 'center'; ctx.font = 'italic 12px Georgia,serif'; ctx.strokeStyle = INK; ctx.lineWidth = 0.8;
+  const hb = (label, x, f) => { ctx.strokeRect(x - 36, 94, 72, 24); ctx.fillText(label, x, 110); hudBtns.push({ x: x - 36, y: 90, w: 72, h: 32, f }); };
+  if (duo && p2) {
+    ctx.fillText('with ' + nameOf(duo.a, duo.b), VW / 2, 86); ctx.strokeRect(VW / 2 - 40, 92, 80, 5); ctx.fillRect(VW / 2 - 40, 92, 80 * Math.max(0, Math.min(100, p2.hpShown)) / 100, 5); ty = 118;
+  } else if (inviteIn && others[inviteIn.id]) {
+    const o = others[inviteIn.id]; ctx.fillText(nameOf(o.a, o.b) + ' would like to walk with him.', VW / 2, 86); hb('very well', VW / 2 - 44, () => answer(true)); hb('no', VW / 2 + 44, () => answer(false)); ty = 138;
+  } else if (inviteOut && others[inviteOut.id]) {
+    const o = others[inviteOut.id]; ctx.fillText('He has asked ' + nameOf(o.a, o.b) + '. He waits.', VW / 2, 86); ty = 108;
+  } else if (net && sharedRun) {
+    let best = null, bd = 1e9; for (const id in others) { const o = others[id]; if (o.duo) continue; const dd = Math.abs((((o.x - p.x) % LAP) + LAP * 1.5) % LAP - LAP / 2); if (dd < bd) { bd = dd; best = o; } }
+    if (best) { ctx.fillText(nameOf(best.a, best.b) + ' is in the park.', VW / 2, 86); hb('walk together', VW / 2, () => invite(best.id)); hudBtns[0].x = VW / 2 - 50; hudBtns[0].w = 100; ctx.fillStyle = '#fff'; ctx.fillRect(VW / 2 - 51, 93, 102, 26); ctx.fillStyle = INK; ctx.strokeRect(VW / 2 - 50, 94, 100, 24); ctx.fillText('walk together', VW / 2, 110); ty = 138; }
+  }
+  if (toast) { ctx.textAlign = 'center'; ctx.font = 'italic 14px Georgia,serif'; ctx.globalAlpha = Math.min(1, toast.l / 0.4); ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.strokeText(toast.text, VW / 2, ty); ctx.fillText(toast.text, VW / 2, ty); ctx.globalAlpha = 1; ctx.strokeStyle = INK; }
   ctx.fillStyle = '#fff';
 
   ctx.lineWidth = 0.8;
@@ -1484,8 +1703,8 @@ function drawModal() {
     }
     const q = panel(226, true);
     ctx.textAlign = 'center'; ctx.font = '18px Georgia,serif';
-    ctx.fillText('He has had enough.', VW / 2, q.y + 40);
-    ctx.fillText('He goes home.', VW / 2, q.y + 64);
+    ctx.fillText(overWhy || 'He has had enough.', VW / 2, q.y + 40);
+    ctx.fillText(overDuo ? 'They go home.' : 'He goes home.', VW / 2, q.y + 64);
     ctx.font = 'italic 13px Georgia,serif';
     ctx.fillText(ko + (ko === 1 ? ' child. ' : ' children. ') + Math.floor(maxX / 20) + ' metres. ' + benchN + (benchN === 1 ? ' memory.' : ' memories.'), VW / 2, q.y + 96);
     ctx.fillText('Grudges +' + runG + ' (he holds ' + META.g + ').  Yo-yos +' + runT + ' (' + META.t + ').', VW / 2, q.y + 118);
@@ -1514,7 +1733,7 @@ function drawTitle() {
   btns.push({ x: bx, y: by, w: bw, h: 38, f: () => { standFrom = 'title'; st = 'stand'; } });
   ctx.font = '15px Georgia,serif'; ctx.fillText(park ? 'Today\u2019s park' : 'Walking alone', VW / 2, 64);
   ctx.font = 'italic 12px Georgia,serif';
-  ctx.fillText(park ? (park.runs === 1 ? '1 curmudgeon has' : park.runs + ' curmudgeons have') + ' been through. ' + park.kids + (park.kids === 1 ? ' child' : ' children') + ' down.' : 'The shared park could not be reached.', VW / 2, 84);
+  ctx.fillText(park ? (park.runs === 1 ? '1 curmudgeon has' : park.runs + ' curmudgeons have') + ' been through. ' + park.kids + (park.kids === 1 ? ' child' : ' children') + ' down.' + (Object.keys(others).length ? ' ' + Object.keys(others).length + ' out walking now.' : '') : 'The shared park could not be reached.', VW / 2, 84);
   ctx.fillText('Today he is ' + nameOf(META.name[0], META.name[1]) + '.', VW / 2, 106);
   ctx.strokeRect(VW / 2 - 50, 116, 100, 28); ctx.fillText('another name', VW / 2, 134);
   btns.push({ x: VW / 2 - 50, y: 116, w: 100, h: 28, f: () => { META.name = [Math.floor(Math.random() * 32), Math.floor(Math.random() * 32)]; save(); } });
@@ -1565,7 +1784,13 @@ function frame(now) {
   const yawTo = st === 'memory' || st === 'over' ? Math.PI : 0;
   camYaw += (yawTo - camYaw) * Math.min(1, dt * 3.2); if (Math.abs(yawTo - camYaw) < 0.01) camYaw = yawTo;
   if (st === 'over' && camYaw > 3 && modalT > 1.6) panX = Math.max(-Math.min(LAP, maxX + 150), panX - 300 * dt);
-  if (st === 'play') { if (hitStop > 0) hitStop -= dt; else if (camYaw < 0.1) update(dt); } else modalT += dt;
+  if (duo && st !== 'title' && st !== 'stand' && st !== 'over') {
+    // a shared walk does not stop for anyone's cards or pauses
+    if (st !== 'play') modalT += dt; hitStop = 0;
+    if (duo.host) update(dt); else updateGuest(dt);
+  }
+  else if (st === 'play') { if (hitStop > 0) hitStop -= dt; else if (camYaw < 0.1) update(dt); } else modalT += dt;
+  netTick(dt);
   ctx.setTransform(dpr * S, 0, 0, dpr * S, 0, 0);
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, VW, VH);
   ctx.strokeStyle = INK; ctx.lineWidth = LW; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -1586,6 +1811,7 @@ cv.addEventListener('pointerdown', e => {
   if (st === 'memory' || st === 'talk') { if (modalT > 0.5) st = 'play'; return; }
   if (st === 'paused') { st = 'play'; return; }
   if (st === 'play' && Math.hypot(x - VW / 2, y - 34) < 24) { st = 'paused'; joy = null; return; }
+  if (st === 'play') for (const b of hudBtns) if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) { b.f(); return; }
   if (st === 'shop' || st === 'pick' || st === 'offer') { for (const b of btns) if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) { b.f(); break; } return; }
   if (x < VW * 0.5 && !joy) joy = { id: e.pointerId, ox: x, oy: y, x, y };
   else action();

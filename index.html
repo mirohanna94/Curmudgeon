@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Curmudgeon</title>
-<meta name="claude:search" content="Curmudgeon is a small touch game drawn in thin black ink on a white page. Seen from a camera high behind his back, you steer a grumpy old man down an endless park path with a joystick and swing his umbrella at swarming children, who shout insults, ragdoll through the air and stay where they land, and the path circles a duck pond, so every lap walks back through them. Benches give memories, other old people hand over new weapons, and a hot dog vendor sells upgrades. An endless beat-'em-up or survival walker prototype.">
+<meta name="claude:search" content="Curmudgeon is a small touch game drawn in thin black ink on a white page. Seen from a camera high behind his back, you steer a grumpy old man down an endless park path with a joystick and swing his umbrella at swarming children, who shout insults, ragdoll through the air and stay where they land, in a park shared with everyone who plays that day; the path circles a duck pond, so every lap walks back through them. Benches give memories, other old people hand over new weapons, and a hot dog vendor sells upgrades. An endless beat-'em-up or survival walker prototype.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
@@ -22,7 +22,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
 <canvas id="c" aria-label="Curmudgeon, a game drawn in black ink. Left thumb walks, he swings on his own."></canvas>
 <script>
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const BUILD = 'build 2026-12-22 15:08';
+const BUILD = 'build 2026-12-22 16:00';
 const INK = '#111', LW = 1.1, TOP = -220, BOT = 140;
 let W, H, S, VW, VH, dpr;
 
@@ -78,8 +78,9 @@ const UPS = [
   { id: 'tip', name: 'Brass tip', does: 'sends them further', cur: 'g', max: 3 },
   { id: 'ribs', name: 'Stiffer ribs', does: 'bats away balls and balloons', cur: 't', max: 1 }
 ];
-let META = { g: 0, t: 0, life: 0, up: {} }, runG = 0, runT = 0, gMeter = 0, standFrom = 'title';
-try { const m = JSON.parse(localStorage.getItem('curmudgeon.v1') || 'null'); if (m && typeof m === 'object') META = { g: m.g | 0, t: m.t | 0, life: m.life | 0, up: m.up && typeof m.up === 'object' ? m.up : {} }; } catch (e) {}
+let META = { g: 0, t: 0, life: 0, up: {}, name: null }, runG = 0, runT = 0, gMeter = 0, standFrom = 'title';
+try { const m = JSON.parse(localStorage.getItem('curmudgeon.v1') || 'null'); if (m && typeof m === 'object') META = { g: m.g | 0, t: m.t | 0, life: m.life | 0, up: m.up && typeof m.up === 'object' ? m.up : {}, name: Array.isArray(m.name) ? [m.name[0] & 31, m.name[1] & 31] : null }; } catch (e) {}
+if (!META.name) META.name = [Math.floor(Math.random() * 32), Math.floor(Math.random() * 32)];
 function save() { try { localStorage.setItem('curmudgeon.v1', JSON.stringify(META)); } catch (e) {} }
 const lv = id => META.up[id] | 0;
 const upCost = u => u.cur === 't' ? 3 : 2 + lv(u.id) * 2;
@@ -134,18 +135,59 @@ const DECK = [
   { kind: 'dogman', pu: 'bone', text: 'Reg has a bulldog called Clement. Clement has opinions. "Throw this," says Reg, holding out a bone, "and stand well back."' },
   { kind: 'old', pu: 'bread', text: 'Edith feeds the pigeons bread she has aged herself. "Hit one of them with the loaf," she says. "The birds do the rest."' }
 ];
+// ---------- today's park: one shared park per day, for everyone who plays ----------
+const SB = 'https://arobwecdoyxbsbfkcaut.supabase.co';
+const SBK = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFyb2J3ZWNkb3l4YnNiZmtjYXV0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4ODgxMTksImV4cCI6MjExMzQ2NDExOX0.oLeQfGtTxfU8SstymJGBbYYt049-jop_dUAxXRzd1nA';
+const NAME_A = ['Harold', 'Gerald', 'Walter', 'Norman', 'Stanley', 'Arthur', 'Cyril', 'Mort', 'Bernard', 'Clive', 'Desmond', 'Ernest', 'Frank', 'Gordon', 'Herbert', 'Ivor',
+  'Kenneth', 'Leonard', 'Maurice', 'Nigel', 'Percy', 'Reginald', 'Sidney', 'Trevor', 'Vernon', 'Wilfred', 'Albert', 'Basil', 'Cecil', 'Douglas', 'Edgar', 'Humphrey'];
+const NAME_B = ['the Unimpressed', 'the Unmoved', 'of the Long Memory', 'the Tired', 'the Damp', 'the Overcharged', 'Who Was Here First', 'the Inconvenienced',
+  'of the Bad Knee', 'the Unhurried', 'the Aggrieved', 'Who Remembers Prices', 'the Uninvited', 'of Bench Four', 'the Stoic', 'the Put Upon',
+  'the Short Tempered', 'Who Wrote a Letter', 'the Unamused', 'of the Good Umbrella', 'the Disappointed', 'Who Told You So', 'the Early Riser', 'the Drafty',
+  'of Fixed Opinions', 'the Thrifty', 'Who Minds', 'the Unpersuaded', 'of Few Words', 'the Creaky', 'Who Is Counting', 'the Resolute'];
+const nameOf = (a, b) => (NAME_A[a] || 'Someone') + ' ' + (NAME_B[b] || '');
+let park = null, shared = [], sharedRun = false, sent = false;
+function seeded(str) {
+  let h = 1779033703; for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; }
+  let a = h >>> 0;
+  return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+function rpc(fn, body) {
+  return fetch(SB + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: SBK, Authorization: 'Bearer ' + SBK, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
+    .then(r => r.ok ? r.json() : Promise.reject(r.status));
+}
+function gotPark(d) {
+  if (!d || !d.day) return;
+  park = d;
+  shared = (d.bodies || []).filter(b => b.p && b.p.length === 33).map(b => {
+    const P = new Float32Array(33);
+    for (let i = 0; i < 33; i += 3) { P[i] = b.x + b.p[i] / 10; P[i + 1] = b.y + b.p[i + 1] / 10; P[i + 2] = Math.max(0, b.p[i + 2] / 10); }
+    return { x: b.x, y: b.y, P, tier: b.t, sc: b.s, lump: b.l };
+  });
+}
+function loadPark() { try { rpc('park_today').then(gotPark).catch(() => {}); } catch (e) {} }
+// when he goes home, his run and a sample of the children he left behind join today's park
+function sendRun() {
+  if (!sharedRun || sent) return; sent = true;
+  const mine = bodies.filter(b => b.P), step = Math.max(1, Math.ceil(mine.length / 60));
+  const p_bodies = mine.filter((b, i) => i % step === 0).slice(0, 60).map(b => ({
+    x: Math.round((((b.x % LAP) + LAP) % LAP) * 10) / 10, y: Math.round(b.y * 10) / 10,
+    p: Array.from(b.P, (v, i) => Math.round((i % 3 === 0 ? v - b.x : i % 3 === 1 ? v - b.y : v) * 10)), t: b.tier || 0, s: b.sc || 1, l: !!b.lump }));
+  try { rpc('park_finish', { p_a: META.name[0], p_b: META.name[1], p_dist: Math.floor(maxX / 20), p_kids: ko, p_bodies }).then(gotPark).catch(() => {}); } catch (e) {}
+}
 // every run deals the characters out in a different order, at different spots
 let NPCS = [], seed = 0;
 function deal() {
-  seed = rand() * 1000;
-  const d = DECK.slice(); for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
+  // in today's park everyone gets the same layout; walking alone, it is random
+  const R = park ? seeded('park ' + park.day) : Math.random;
+  seed = R() * 1000;
+  const d = DECK.slice(); for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
   // the first thing he is offered is always something for the button
   const f = d.findIndex(n => n.pu); [d[0], d[f]] = [d[f], d[0]];
-  NPCS = []; let x = 380 + rand() * 200;
+  NPCS = []; let x = 380 + R() * 200;
   const place = n => { const m = ((x % LAP) + LAP) % LAP; if (Math.abs(m - 2700) < 170) x += 340; NPCS.push({ ...n, x }); };
-  for (const n of d) { place(n); x += 380 + rand() * 420; }
+  for (const n of d) { place(n); x += 380 + R() * 420; }
   const pus = Object.keys(PU);
-  for (let i = 0; i < 14; i++) { x += 500 + rand() * 600; place({ kind: 'tents', pu: pus[Math.floor(rand() * pus.length)], text: 'The tents again. "Swap?" says one of them, holding something out.' }); }
+  for (let i = 0; i < 14; i++) { x += 500 + R() * 600; place({ kind: 'tents', pu: pus[Math.floor(R() * pus.length)], text: 'The tents again. "Swap?" says one of them, holding something out.' }); }
 }
 const benchAt = i => ({ x: 2700 + i * LAP, y: 70 });
 const vendorAt = i => ({ x: i * LAP + 400 + hash(i * 7 + 5 + seed) * 1900, y: -150 + hash(i * 3 + 9 + seed) * 120 });
@@ -170,8 +212,9 @@ let joy = null;
 const keys = {};
 
 function reset() {
+  sharedRun = !!park; sent = false;
   deal(); applyUmbrella(); runG = 0; runT = 0; gMeter = 0;
-  p = { x: 0, y: (TOP + BOT) / 2, fx: 1, fy: 0, dir: 1, hp: 100, sw: 0, cd: 0, weapon: 0, walk: 0, spd: 72, cdMul: 1, mv: 0, hurt: 0, ax: 1, ay: 0, pu: null, zcd: 0, zmax: 6, zmul: 1, mag: 110 };
+  p = { x: 0, y: (TOP + BOT) / 2, fx: 1, fy: 0, dir: 1, hp: 100, sw: 0, cd: 0, weapon: 0, walk: 0, spd: 72, cdMul: 1, mv: 0, hurt: 0, slamT: 0, ring: 0, ax: 1, ay: 0, pu: null, zcd: 0, zmax: 6, zmul: 1, mag: 110 };
   kids = []; flyers = []; rags = []; drops = []; shouts = []; bolts = []; shoutT = 2; bodies = []; balls = []; coins = []; puffs = [];
   cam = 0; camYaw = 0; panX = 0; t = 0; spawnT = 1.5; usedBench = {}; met = {};
   money = 0; ko = 0; maxX = 0; benchN = 0; prices = { dog: 8, ferrule: 25, insoles: 30, hands: 35, magnet: 20 }; near = null;
@@ -240,6 +283,8 @@ function attack() {
     if (k) { k.hp = 1; knock(k, -p.fx + (rand() - 0.5) * 0.35, -p.fy + (rand() - 0.5) * 0.35, 2.3, true); shake = 0.14; }
   }
   else if (w.kind === 'sides') { p.side = p.side === 1 ? -1 : 1; p.ax = -p.fy * p.side; p.ay = p.fx * p.side; swing(); }
+  // the walking frame lifts first; the blow lands when it comes back down
+  else if (w.arc > 3) { p.cd = w.cd * p.cdMul; p.sw = 0.3; p.slamT = 0.28; }
   else if (w.kind === 'melee') swing();
   else { p.cd = w.cd * p.cdMul; p.sw = 0.2; things.push({ t: 'slip', ox: p.x, oy: p.y, dx: p.fx, dy: p.fy, a: 0, x: p.x, y: p.y, seen: new Set() }); }
 }
@@ -516,7 +561,16 @@ function update(dt) {
   }
   maxX = Math.max(maxX, p.x);
   cam += (p.y * 0.8 - cam) * Math.min(1, dt * 4);
-  p.cd -= dt; p.sw -= dt;
+  p.cd -= dt; p.sw -= dt; if (p.ring > 0) p.ring -= dt;
+  if (p.slamT > 0) {
+    p.slamT -= dt;
+    if (p.slamT <= 0 && WEAP[p.weapon].arc > 3) {
+      const w = WEAP[p.weapon];
+      for (const k of kids) { const dx = k.x - p.x, dy = k.y - p.y, d = Math.hypot(dx, dy) || 1; if (d < w.r) hit(k, dx / d, dy / d, w.pw || 1); }
+      for (const b of balls) { const dx = b.x - p.x, dy = b.y - p.y, d = Math.hypot(dx, dy) || 1; if (!b.friendly && d < w.r + 8) { const sp = Math.hypot(b.vx, b.vy) * 1.3; b.vx = dx / d * sp; b.vy = dy / d * sp; b.friendly = true; b.life = 2; } }
+      p.ring = 0.24; shake = Math.max(shake, 0.12);
+    }
+  }
 
   findNear();
   p.zcd -= dt; rile -= dt;
@@ -620,7 +674,7 @@ function update(dt) {
   for (const f of puffs) f.l -= dt;
   puffs = puffs.filter(f => f.l > 0);
 
-  if (p.hp <= 0) { p.hp = 0; st = 'over'; modalT = 0; joy = null; }
+  if (p.hp <= 0) { p.hp = 0; st = 'over'; modalT = 0; joy = null; sendRun(); }
 }
 
 // ---------- drawing ----------
@@ -711,7 +765,7 @@ function weaponArm(A, sx, sy, restX, restY, restAng) {
   const { B, T, o } = A; if (o.w == null) { const e = ik(sx, sy, restX, restY, 12, 11, -1); limb(sx, sy, e[0], e[1], 2.8); limb(e[0], e[1], restX, restY, 2.5); dot(restX, restY, 2.2); return; }
   let hx = restX, hy = restY, ang = restAng, L = VL[o.w];
   if (o.sw > 0) {
-    const k = 1 - o.sw / 0.2, a2 = -1.7 + k * 2.2;
+    const k = 1 - o.sw / (o.w === 2 ? 0.3 : 0.2), a2 = -1.7 + k * 2.2;
     hx = sx + Math.cos(a2) * 21; hy = sy + Math.sin(a2) * 21; ang = a2 - 0.5 + k * 0.9;
   }
   const e = ik(sx, sy, hx, hy, 12, 11, -1);
@@ -1215,8 +1269,12 @@ function drawWorld() {
   }
   ctx.restore();
   // everything left on the ground stays where it fell, so each lap walks back through it
-  const ground = bodies.map(b => ({ b, off: 0, d: dep(b.x, b.y) })).sort((a, b) => b.d - a.d);
-  for (const { b, off } of ground) { if (b.drop) drawDrop(b.x, b.y, 0, true, b.r); else if (b.shoe) drawShoe(b.x, b.y, 0, b.r, b.kind); else drawRag(b.P, false, b.lump, b.tier, off, b.sc); }
+  const ground = bodies.map(b => ({ b, off: 0, d: dep(b.x, b.y) }));
+  // other people's children from today's park, drawn fainter than his own
+  if (sharedRun) for (const b of shared) ground.push({ b, off: 0, d: dep(b.x, b.y), faint: true });
+  ground.sort((a, b) => b.d - a.d);
+  for (const { b, off, faint } of ground) { ctx.globalAlpha = faint ? 0.38 : 1; if (b.drop) drawDrop(b.x, b.y, 0, true, b.r); else if (b.shoe) drawShoe(b.x, b.y, 0, b.r, b.kind); else drawRag(b.P, false, b.lump, b.tier, off, b.sc); }
+  ctx.globalAlpha = 1;
   for (const u of puddles) {
     ctx.save(); ctx.globalAlpha = Math.min(1, u.l); ctx.lineWidth = 0.8;
     for (const [rad, dash] of [[34, []], [22, [5, 7]], [10, [3, 6]]]) {
@@ -1288,7 +1346,17 @@ function drawWorld() {
     }
     ctx.stroke(); ctx.restore();
   }
-  if (p.sw > 0) {
+  if (p.ring > 0) {
+    const w = WEAP[2], f = 1 - p.ring / 0.24;
+    ctx.save(); ctx.globalAlpha = 1 - f * 0.7;
+    for (const [m, lwd] of [[0.35 + f * 0.65, 1.2], [0.2 + f * 0.5, 0.6]]) {
+      ctx.lineWidth = lwd; ctx.beginPath();
+      for (let i = 0; i <= 28; i++) { const a = i / 28 * 6.2832, q = proj(p.x + Math.cos(a) * w.r * m, p.y + Math.sin(a) * w.r * m, 2); if (q) { if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); } }
+      ctx.stroke();
+    }
+    ctx.restore(); ctx.lineWidth = LW;
+  }
+  if (p.sw > 0 && WEAP[p.weapon].arc <= 3) {
     const w = WEAP[p.weapon], fa = Math.atan2(p.ay, p.ax), arc = w.arc > 3 ? Math.PI : w.arc;
     ctx.lineWidth = 0.6; ctx.beginPath();
     for (let i = 0; i <= 16; i++) {
@@ -1400,6 +1468,17 @@ function drawModal() {
     ctx.strokeRect(q.x + 30 + bw, by, bw, 34); ctx.fillText('take it', q.x + 30 + bw * 1.5, by + 21);
     btns.push({ x: q.x + 20, y: by, w: bw, h: 34, f: () => takePick(false) }, { x: q.x + 30 + bw, y: by, w: bw, h: 34, f: () => takePick(true) });
   } else if (st === 'over') {
+    if (sharedRun && park) {
+      const rows = park.top || [], bw0 = Math.min(VW - 36, 330), bx0 = (VW - bw0) / 2, bh = 62 + rows.length * 19;
+      ctx.fillStyle = '#fff'; ctx.fillRect(bx0, 56, bw0, bh); ctx.strokeRect(bx0, 56, bw0, bh); ctx.fillStyle = INK;
+      ctx.textAlign = 'center'; ctx.font = '15px Georgia,serif'; ctx.fillText('Today\u2019s park', VW / 2, 78);
+      ctx.font = 'italic 12px Georgia,serif'; ctx.fillText(park.runs + (park.runs === 1 ? ' walk' : ' walks') + ' \u00b7 ' + park.kids + (park.kids === 1 ? ' child' : ' children') + ' down \u00b7 cleared at midnight', VW / 2, 96);
+      rows.forEach((r, i) => {
+        const me = r.a === META.name[0] && r.b === META.name[1] && r.d === Math.floor(maxX / 20), y = 120 + i * 19;
+        ctx.font = (me ? '' : 'italic ') + '13px Georgia,serif'; ctx.textAlign = 'left'; ctx.fillText((i + 1) + '. ' + nameOf(r.a, r.b) + (me ? '  \u2190 him' : ''), bx0 + 16, y);
+        ctx.textAlign = 'right'; ctx.fillText(r.d + ' m', bx0 + bw0 - 16, y);
+      });
+    }
     const q = panel(226, true);
     ctx.textAlign = 'center'; ctx.font = '18px Georgia,serif';
     ctx.fillText('He has had enough.', VW / 2, q.y + 40);
@@ -1430,6 +1509,12 @@ function drawTitle() {
   ctx.fillText('umbrella stand', VW / 2, by + 17);
   ctx.font = 'italic 11px Georgia,serif'; ctx.fillText(META.g + ' grudges \u00b7 ' + META.t + ' yo-yos', VW / 2, by + 31);
   btns.push({ x: bx, y: by, w: bw, h: 38, f: () => { standFrom = 'title'; st = 'stand'; } });
+  ctx.font = '15px Georgia,serif'; ctx.fillText(park ? 'Today\u2019s park' : 'Walking alone', VW / 2, 64);
+  ctx.font = 'italic 12px Georgia,serif';
+  ctx.fillText(park ? (park.runs === 1 ? '1 curmudgeon has' : park.runs + ' curmudgeons have') + ' been through. ' + park.kids + (park.kids === 1 ? ' child' : ' children') + ' down.' : 'The shared park could not be reached.', VW / 2, 84);
+  ctx.fillText('Today he is ' + nameOf(META.name[0], META.name[1]) + '.', VW / 2, 106);
+  ctx.strokeRect(VW / 2 - 50, 116, 100, 28); ctx.fillText('another name', VW / 2, 134);
+  btns.push({ x: VW / 2 - 50, y: 116, w: 100, h: 28, f: () => { META.name = [Math.floor(Math.random() * 32), Math.floor(Math.random() * 32)]; save(); } });
   // reloads the page past any cached copy, to pick up the newest version
   ctx.font = 'italic 13px Georgia,serif'; ctx.strokeRect(VW / 2 - 60, by + 50, 120, 32); ctx.fillText('refresh', VW / 2, by + 70);
   btns.push({ x: VW / 2 - 60, y: by + 50, w: 120, h: 32, f: () => { try { location.replace(location.pathname + '?r=' + Date.now()); } catch (e) { location.reload(); } } });
@@ -1469,6 +1554,7 @@ function drawStand() {
   ctx.fillStyle = '#fff'; ctx.lineWidth = LW;
 }
 
+loadPark();
 let last = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;

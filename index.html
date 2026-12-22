@@ -22,7 +22,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
 <canvas id="c" aria-label="Curmudgeon, a game drawn in black ink. Left thumb walks, he swings on his own."></canvas>
 <script>
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const BUILD = 'build 2026-12-22 16:00';
+const BUILD = 'build 2026-12-22 15:52';
 const INK = '#111', LW = 1.1, TOP = -220, BOT = 140;
 let W, H, S, VW, VH, dpr;
 
@@ -102,7 +102,7 @@ const WTEXT = [
   ['One slipper. Tartan. Still warm, which he chooses not to think about.', 'Flies out a long way and comes back. For the ones who stand back and throw things.'],
   ['A rolled-up newspaper. Yesterday\'s. He has already done the crossword, in pen.', 'Rapid swats left and right, and light enough to walk faster. Takes two to put one down. Nothing straight ahead.']
 ];
-const PUTEXT = { taser: 'Lightning jumps between up to six of them.', bat: 'One of them goes through all the others.', teeth: 'They hop from ankle to ankle on their own.', bone: 'Clement goes wherever it lands.', bread: 'One stunned child, then pigeons.', bowl: 'Rolls in a straight line through everything.' };
+const PUTEXT = { taser: 'Lightning jumps between up to six of them.', bat: 'One of them goes through all the others.', teeth: 'They bounce about the park, biting whatever they run into.', bone: 'Clement goes wherever it lands.', bread: 'One stunned child, then pigeons.', bowl: 'Rolls in a straight line through everything.' };
 let offerI = -1;
 let pickC = null, puddles = [], rile = 0;
 const PU = {
@@ -144,7 +144,7 @@ const NAME_B = ['the Unimpressed', 'the Unmoved', 'of the Long Memory', 'the Tir
   'of the Bad Knee', 'the Unhurried', 'the Aggrieved', 'Who Remembers Prices', 'the Uninvited', 'of Bench Four', 'the Stoic', 'the Put Upon',
   'the Short Tempered', 'Who Wrote a Letter', 'the Unamused', 'of the Good Umbrella', 'the Disappointed', 'Who Told You So', 'the Early Riser', 'the Drafty',
   'of Fixed Opinions', 'the Thrifty', 'Who Minds', 'the Unpersuaded', 'of Few Words', 'the Creaky', 'Who Is Counting', 'the Resolute'];
-const nameOf = (a, b) => (NAME_A[a] || 'Someone') + ' ' + (NAME_B[b] || '');
+const nameOf = (a, b) => (NAME_A[a] || 'Someone') + ', ' + (NAME_B[b] || 'unnamed');
 let park = null, shared = [], sharedRun = false, sent = false;
 function seeded(str) {
   let h = 1779033703; for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; }
@@ -298,7 +298,7 @@ function usePower() {
     if (k) { const d = Math.hypot(k.x - p.x, k.y - p.y) || 1; k.hp = 1; knock(k, (k.x - p.x) / d, (k.y - p.y) / d, 3, true); p.sw = 0.2; p.ax = p.fx; p.ay = p.fy; shake = 0.25; hitStop = 0.1; } else ok = false;
   }
   else if (p.pu === 'bowl') things.push({ t: 'bowl', x: p.x + p.fx * 16, y: p.y + p.fy * 16, vx: p.fx * 290, vy: p.fy * 290, l: 2.4, seen: new Set() });
-  else if (p.pu === 'teeth') things.push({ t: 'teeth', x: p.x + p.fx * 14, y: p.y + p.fy * 14, bites: 8, l: 6, k: null });
+  else if (p.pu === 'teeth') { const a = Math.atan2(p.fy, p.fx) + (rand() - 0.5) * 0.5; things.push({ t: 'teeth', x: p.x + p.fx * 14, y: p.y + p.fy * 14, vx: Math.cos(a) * 310, vy: Math.sin(a) * 310, bites: 12, l: 6.5 }); }
   else if (p.pu === 'bone') {
     const bx = p.x + p.fx * 170, by = Math.max(TOP, Math.min(BOT, p.y + p.fy * 170));
     things.push({ t: 'bone', x: bx, y: by, l: 7.5 }, { t: 'dog', x: p.x - 250, y: p.y, bx, by, l: 7, k: null, ph: 0, vx: 1 });
@@ -339,12 +339,15 @@ function updateThings(dt) {
       for (const k of kids) if (!k.dead && !o.seen.has(k) && Math.hypot(k.x - o.x, k.y - o.y) < 14) { o.seen.add(k); k.hp = 1; hit(k, o.vx / m + (rand() - 0.5) * 0.9, o.vy / m + (rand() - 0.5) * 0.9, 1.3); }
       if (o.l <= 0) o.done = true;
     } else if (o.t === 'teeth') {
-      o.l -= dt;
-      if (!o.k || o.k.dead) o.k = nearKid(o.x, o.y, 240);
-      if (o.k) {
-        const dx = o.k.x - o.x, dy = o.k.y - o.y, d = Math.hypot(dx, dy) || 1;
-        o.x += dx / d * 330 * dt; o.y += dy / d * 330 * dt;
-        if (d < 13) { o.k.hp = 1; hit(o.k, dx / d, dy / d, 0.8); o.k = null; o.bites--; }
+      // the dentures do not chase anyone: they ricochet about and bite whatever they run into
+      o.l -= dt; o.x += o.vx * dt; o.y += o.vy * dt;
+      if (o.y < TOP - 20) { o.y = TOP - 20; o.vy = Math.abs(o.vy); } else if (o.y > BOT + 10) { o.y = BOT + 10; o.vy = -Math.abs(o.vy); }
+      if (o.x < p.x - 230) { o.x = p.x - 230; o.vx = Math.abs(o.vx); } else if (o.x > p.x + 260) { o.x = p.x + 260; o.vx = -Math.abs(o.vx); }
+      for (const k of kids) {
+        if (k.dead || Math.hypot(k.x - o.x, k.y - o.y) > 14) continue;
+        const sp = Math.hypot(o.vx, o.vy) || 1; k.hp = 1; hit(k, o.vx / sp, o.vy / sp, 0.8); o.bites--;
+        const a = Math.atan2(o.vy, o.vx) + Math.PI * (0.5 + rand()) * (rand() < 0.5 ? -1 : 1) * 0.6; o.vx = Math.cos(a) * sp; o.vy = Math.sin(a) * sp;
+        break;
       }
       if (o.bites <= 0 || o.l <= 0) o.done = true;
     } else if (o.t === 'bone') { o.l -= dt; if (o.l <= 0) o.done = true; }

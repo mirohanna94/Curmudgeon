@@ -32,7 +32,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
 <script src="text.js"></script>
 <script>
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const BUILD = 'build 2026-12-23 12:44';
+const BUILD = 'build 2026-12-23 17:18';
 const TOUCH = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
 const INK = '#111', LW = 1.1, TOP = -220, BOT = 140;
 let W, H, S, VW, VH, dpr;
@@ -646,18 +646,24 @@ function nearKid(x, y, range, not) {
 }
 const batBall = (b, dx, dy, d) => { const sp = Math.hypot(b.vx, b.vy) * 1.3; b.vx = dx / d * sp; b.vy = dy / d * sp; b.friendly = true; b.life = 2; };
 
-// Everyone attacks on their own rhythm. The one being steered attacks the way he faces, whether or not anyone is
-// there; the others turn on whoever is nearest, and wait if nobody is.
+// Everyone attacks on their own rhythm, in directions of their own that turn with the one being steered. Nobody picks
+// a child to aim at, except the dog. Whoever walks first always starts with straight ahead.
+const H_ = Math.PI / 2;
+const SPOT = { slipper: [H_, -H_, Math.PI], yarn: [-H_, H_], bread: [Math.PI, Math.PI - 0.8, Math.PI + 0.8, Math.PI] };
+const SPOT1 = { slipper: [0, H_, -H_], yarn: [0, Math.PI], bread: [0, -0.8, 0.8, 0] };
 const SWING = { umbrella: 'swat', bowl: 'bowl', slipper: 'slipper', yarn: 'yarn' };
 function fire(m, gang, dry) {
   const w = GZ[m.g].w, s = GEAR(m, gang), L = gang.m[0], lead = m === L;
   let ax = L.fx, ay = L.fy;
+  const fwd = Math.atan2(ay, ax), spots = (lead ? SPOT1 : SPOT)[w] || [0];
   if (!lead && !dry) {
-    const k = nearKid(m.x, m.y, s.range || s.r + 14);
-    if (!k) { m.cd = 0.2; return; }
-    const d = Math.hypot(k.x - m.x, k.y - m.y) || 1; ax = (k.x - m.x) / d; ay = (k.y - m.y) / d;
+    if (w === 'dog') {
+      const k = nearKid(m.x, m.y, s.range); if (!k) { m.cd = 0.2; return; }
+      const d = Math.hypot(k.x - m.x, k.y - m.y) || 1; ax = (k.x - m.x) / d; ay = (k.y - m.y) / d;
+    } else if (!nearKid(L.x, L.y, 300)) { m.cd = 0.2; return; } // nobody about: they put their arms down
   }
-  m.ax = ax; m.ay = ay; m.cd = s.cd * gang.cdMul * (gang.coffee > 0 ? 0.5 : 1); m.sw = w === 'frame' ? 0.3 : 0.2;
+  if (spots[0]) { ax = Math.cos(fwd + spots[0]); ay = Math.sin(fwd + spots[0]); }
+  m.ax = ax; m.ay = ay; m.cd = s.cd * gang.cdMul * (gang.coffee > 0 ? 0.5 : 1) * (lead || w === 'dog' ? 1 : spots[0] ? 0.74 : 0.86); m.sw = w === 'frame' ? 0.3 : 0.2;
   if (dry) { if (SWING[w]) sfx(SWING[w]); return; }
   if (w === 'umbrella') {
     // a wedge from his coat outward: anyone in it goes, and so does anyone standing right on top of him
@@ -675,28 +681,21 @@ function fire(m, gang, dry) {
   }
   else if (w === 'frame') m.slamT = 0.28;
   else if (w === 'bowl') for (let i = 0; i < s.n; i++) { sfx('bowl'); const a = Math.atan2(ay, ax) - (s.n > 2 ? i - (s.n - 1) / 2 : i) * 0.28; things.push({ t: 'bowl', x: m.x + ax * 16, y: m.y + ay * 16, vx: Math.cos(a) * 290, vy: Math.sin(a) * 290, l: 2.4, r: s.size, pw: s.black ? 1.8 : 1.3, black: s.black, seen: new Set() }); }
-  else if (w === 'slipper') for (let i = 0; i < s.n; i++) { sfx('slipper'); const a = Math.atan2(ay, ax) + (i - (s.n - 1) / 2) * 0.7; things.push({ t: 'slip', ox: m.x, oy: m.y, dx: Math.cos(a), dy: Math.sin(a), a: 0, x: m.x, y: m.y, rg: s.range, boot: s.boot, seen: new Set(), own: m }); }
+  else if (w === 'slipper') for (let i = 0; i < s.n; i++) { sfx('slipper'); const a = fwd + spots[i % 3]; things.push({ t: 'slip', ox: m.x, oy: m.y, dx: Math.cos(a), dy: Math.sin(a), a: 0, x: m.x, y: m.y, rg: s.range, boot: s.boot, seen: new Set(), own: m }); }
   else if (w === 'lecture') lecture(m, ax, ay, s.r, s.arc, s.stun);
   else if (w === 'rod') {
     let any = false;
-    for (let i = 0; i < s.n; i++) { const k = coneOf(m, ax, ay, s.range, i ? 3.2 : lead ? 0.55 : 0.9, true); if (!k || Math.hypot(k.x - m.x, k.y - m.y) < 50) break; reel(m, k, s.shake); any = true; }
-    if (!any) { const c = coneOf(m, ax, ay, 50, 1.2); if (c) hit(c, ax, ay, 1); else { m.cd = 0.3; m.sw = 0; } }
+    for (let i = 0; i < s.n; i++) { const k = coneOf(m, ax, ay, s.range, i ? 0.9 : 0.55, true); if (!k || Math.hypot(k.x - m.x, k.y - m.y) < 50) break; reel(m, k, s.shake); any = true; }
+    if (!any) { const c = coneOf(m, ax, ay, 50, 1.2); if (c) hit(c, ax, ay, 1); else things.push({ t: 'cast', own: m, x: m.x, y: m.y, ox: m.x, oy: m.y, dx: ax, dy: ay, rg: s.range * 0.8, l: 0.5 }); }
   }
   else if (w === 'golf') {
-    const k = lead ? coneOf(m, ax, ay, s.range, 0.8) : nearKid(m.x, m.y, s.range);
-    if (!k) { m.cd = 0.3; m.sw = 0; return; }
-    things.push({ t: 'golf', x: m.x, y: m.y, k, n: s.n, pw: s.hard ? 1.4 : 1, hard: s.hard, seen: new Set() }); sfx('golf');
+    // straight ahead until it meets a head, and then from head to head
+    things.push({ t: 'golf', x: m.x, y: m.y, x0: m.x, y0: m.y, ux: ax, uy: ay, left: s.range + 40, k: null, n: s.n, pw: s.hard ? 1.4 : 1, hard: s.hard, seen: new Set() }); sfx('golf');
   }
-  else if (w === 'yarn') for (let i = 0; i < s.n; i++) { const a = Math.atan2(ay, ax) + (i - (s.n - 1) / 2) * 0.8; sfx('yarn'); things.push({ t: 'yarn', x: m.x + ax * 14, y: m.y + ay * 14, vx: Math.cos(a) * 270, vy: Math.sin(a) * 270, l: 0.85, r: s.r, dur: s.dur, black: s.black }); }
+  else if (w === 'yarn') for (let i = 0; i < s.n; i++) { const a = fwd + spots[i % 2]; sfx('yarn'); things.push({ t: 'yarn', x: m.x + Math.cos(a) * 14, y: m.y + Math.sin(a) * 14, vx: Math.cos(a) * 270, vy: Math.sin(a) * 270, l: 0.85, r: s.r, dur: s.dur, black: s.black }); }
   else if (w === 'bread') {
-    // one loaf per child, each to a different one: more bread means more flocks
-    const got = new Set();
-    for (let i = 0; i < s.n; i++) {
-      const k = i || !lead ? nearKid(got.size ? [...got][0].x : m.x, got.size ? [...got][0].y : m.y, i ? 150 : s.range, got) : coneOf(m, ax, ay, s.range, 0.8);
-      if (!k) break; got.add(k);
-      things.push({ t: 'loaf', sx: m.x, sy: m.y, tx: k.x, ty: k.y, k, a: -i * 0.12, x: m.x, y: m.y, st: s.stun, br: s.r, bl: s.l, fast: s.fast });
-    }
-    if (!got.size) { m.cd = 0.3; m.sw = 0; return; }
+    // always the same patches of grass; the last one lands further out
+    for (let i = 0; i < s.n; i++) { const a = fwd + spots[i % 4], d = i > 2 ? 205 : 120; things.push({ t: 'loaf', sx: m.x, sy: m.y, tx: m.x + Math.cos(a) * d, ty: m.y + Math.sin(a) * d, k: null, a: -i * 0.12, x: m.x, y: m.y, st: s.stun, br: s.r, bl: s.l, fast: s.fast }); }
   }
   else {
     const k = nearKid(m.x + ax * s.range * 0.5, m.y + ay * s.range * 0.5, s.range * 0.6);
@@ -727,7 +726,7 @@ function tickAttack(gang, dt, dry) {
   }
 }
 function slam(m, r, pw, dry) { const pop = rand() < 0.7 ? 'pop' : undefined;
-  m.ring = 0.24; m.ringR = r; shake = Math.max(shake, 0.12); sfx('clang');
+  m.ring = 0.24; m.ringR = r; if (nearKid(m.x, m.y, r)) shake = Math.max(shake, 0.12); sfx('clang');
   if (dry) return;
   for (const k of kids) { const dx = k.x - m.x, dy = k.y - m.y, d = Math.hypot(dx, dy) || 1; if (d < r) hit(k, dx / d, dy / d, pw, pop); }
   for (const b of balls) { const dx = b.x - m.x, dy = b.y - m.y, d = Math.hypot(dx, dy) || 1; if (!b.friendly && d < r + 8) batBall(b, dx, dy, d); }
@@ -790,7 +789,7 @@ function updateThings(dt) {
       o.x = o.ox + (ow.x - o.ox) * f + o.dx * Math.sin(o.a) * rg - o.dy * Math.sin(o.a * 2) * 45;
       o.y = o.oy + (ow.y - o.oy) * f + o.dy * Math.sin(o.a) * rg + o.dx * Math.sin(o.a * 2) * 45;
       const mx = o.x - px, my = o.y - py, m = Math.hypot(mx, my) || 1;
-      for (const k of kids) if (!k.dead && !o.seen.has(k) && Math.hypot(k.x - o.x, k.y - o.y) < (o.boot ? 26 : 16)) { o.seen.add(k); if (o.boot) k.hp = Math.max(1, k.hp - 2); hit(k, mx / m, my / m, o.boot ? 2 : 1); }
+      for (const k of kids) if (!k.dead && !o.seen.has(k) && Math.hypot(k.x - o.x, k.y - o.y) < (o.boot ? 30 : 22)) { o.seen.add(k); if (o.boot) k.hp = Math.max(1, k.hp - 2); hit(k, mx / m, my / m, o.boot ? 2 : 1); }
       if (o.a >= Math.PI) o.done = true;
     } else if (o.t === 'bowl') {
       o.x += o.vx * dt; o.y += o.vy * dt; o.l -= dt;
@@ -813,6 +812,7 @@ function updateThings(dt) {
         k.hp = 1; knock(k, dx / d + (rand() - 0.5) * 0.4, dy / d + (rand() - 0.5) * 0.4, 1.7, true);
       }
     } else if (o.t === 'golf') {
+      if (!o.k && o.left > 0) { const st_ = 560 * dt; o.x += o.ux * st_; o.y += o.uy * st_; o.left -= st_; o.k = nearKid(o.x, o.y, 28, o.seen); if (!o.k) { if (o.left <= 0) o.done = true; continue; } o.left = 0; }
       const k = o.k;
       if (!k || k.dead) { o.k = nearKid(o.x, o.y, 170, o.seen); if (!o.k) { o.done = true; } continue; }
       const dx = k.x - o.x, dy = k.y - o.y, d = Math.hypot(dx, dy) || 1, step = 560 * dt;
@@ -822,13 +822,14 @@ function updateThings(dt) {
       } else { o.x += dx / d * step; o.y += dy / d * step; }
     } else if (o.t === 'yarn') {
       o.x += o.vx * dt; o.y += o.vy * dt; o.l -= dt;
-      const k = nearKid(o.x, o.y, 15);
+      const k = nearKid(o.x, o.y, 20);
       if (k || o.l <= 0) {
         o.done = true; const m = Math.hypot(o.vx, o.vy) || 1;
         if (k) { k.hp = Math.max(1, k.hp - 2); hit(k, o.vx / m, o.vy / m, 1.2); }
         for (const q of kids) { const d = Math.hypot(q.x - o.x, q.y - o.y); if (!q.dead && d < o.r) { if (o.black && d < o.r * 0.6) { q.hp = 1; hit(q, (q.x - o.x) / (d || 1), (q.y - o.y) / (d || 1), 0.8); } else { q.stun = o.dur; q.dazed = true; q.cling = false; q.x += (o.x - q.x) * 0.35; q.y += (o.y - q.y) * 0.35; } } }
         things.push({ t: 'tangle', x: o.x, y: o.y, r: o.r, l: o.dur, l0: o.dur, black: o.black || 0 });
       }
+    } else if (o.t === 'cast') { o.l -= dt; const f = Math.sin((1 - Math.max(0, o.l) / 0.5) * Math.PI); o.ox = o.own.x; o.oy = o.own.y; o.x = o.ox + o.dx * o.rg * f; o.y = o.oy + o.dy * o.rg * f; if (o.l <= 0) o.done = true;
     } else if (o.t === 'tangle' || o.t === 'talk') { o.l -= dt; if (o.l <= 0) o.done = true; }
     else if (o.t === 'dog') {
       o.l -= dt; o.ph += dt * 18;
@@ -842,7 +843,7 @@ function updateThings(dt) {
     } else if (o.t === 'loaf') {
       o.a += dt * 2.2; if (o.k && !o.k.dead) { o.tx = o.k.x; o.ty = o.k.y; }
       o.x = o.sx + (o.tx - o.sx) * o.a; o.y = o.sy + (o.ty - o.sy) * o.a;
-      if (o.a >= 1) { o.done = true; sfx('loaf'); if (o.k && !o.k.dead) { o.k.stun = o.st; o.k.dazed = true; } puffs.push({ x: o.tx, y: o.ty, l: 0.18 }); shake = 0.08; things.push({ t: 'birds', x: o.tx, y: o.ty, l: o.bl, cd: 0.5, r: o.br, fast: o.fast }); }
+      if (o.a >= 1) { o.done = true; sfx('loaf'); for (const k of kids) if (!k.dead && Math.hypot(k.x - o.tx, k.y - o.ty) < 30) { k.stun = o.st; k.dazed = true; } puffs.push({ x: o.tx, y: o.ty, l: 0.18 }); shake = 0.08; things.push({ t: 'birds', x: o.tx, y: o.ty, l: o.bl, cd: 0.5, r: o.br, fast: o.fast }); }
     } else if (o.t === 'cart') {
       // he goes for wherever it is thickest, turning wide, and parks wherever he ends up
       o.l -= dt; o.think = (o.think || 0) - dt;
@@ -2141,7 +2142,6 @@ function drawMember(m, g) {
   if (m.ring > 0) {
     const r = m.ringR || 76, f = 1 - m.ring / 0.24;
     ctx.save(); ctx.globalAlpha = 1 - f * 0.7;
-    area(circ(m.x, m.y, r), 'rgba(0,0,0,0.10)', false);
     for (const [mm, lwd] of [[0.35 + f * 0.65, 2.2], [0.2 + f * 0.5, 1]]) {
       ctx.lineWidth = lwd; ctx.beginPath();
       for (let i = 0; i <= 28; i++) { const a = i / 28 * 6.2832, q = proj(m.x + Math.cos(a) * r * mm, m.y + Math.sin(a) * r * mm, 2); if (q) { if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); } }
@@ -2152,13 +2152,12 @@ function drawMember(m, g) {
   const wq = GZ[m.g].w;
   if (m.sw > 0 && (wq === 'umbrella' || wq === 'cane')) {
     const s = GEAR(m, g), fa0 = Math.atan2(m.ay, m.ax), half = wq === 'cane' ? 0.7 : s.arc, k = Math.min(1, (0.2 - m.sw) / 0.1 + 0.35);
-    ctx.save(); ctx.lineWidth = s.open ? 2.2 : 1.7; ctx.fillStyle = 'rgba(0,0,0,0.12)';
+    ctx.save(); ctx.fillStyle = INK;
+    // one brushstroke along the edge of the swing: thick where it is now, thin where it began
     for (const fa of s.back ? [fa0, fa0 + Math.PI] : [fa0]) {
-      const c0 = proj(m.x, m.y, 3); if (!c0) continue;
-      ctx.beginPath(); ctx.moveTo(c0.x, c0.y); const edge = [];
-      for (let i = 0; i <= 16; i++) { const a = fa - half + 2 * half * k * i / 16, q = proj(m.x + Math.cos(a) * s.r, m.y + Math.sin(a) * s.r, 3); if (q) { ctx.lineTo(q.x, q.y); edge.push(q); } }
-      ctx.closePath(); ctx.fill();
-      ctx.beginPath(); edge.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.stroke();
+      const out = [], inn = [];
+      for (let i = 0; i <= 16; i++) { const f = i / 16, a = fa - half + 2 * half * k * f, w = s.r * 0.13 * Math.sin(Math.min(1, f * 1.12) * 2.6), q = proj(m.x + Math.cos(a) * s.r, m.y + Math.sin(a) * s.r, 6), u = proj(m.x + Math.cos(a) * (s.r - w), m.y + Math.sin(a) * (s.r - w), 6); if (q && u) { out.push(q); inn.unshift(u); } }
+      ctx.beginPath(); out.concat(inn).forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill();
     }
     // the cane: a line out to each child it has just hooked
     if (wq === 'cane') { ctx.lineWidth = 1.2; for (const h of m.hooks || []) { const a = proj(m.x, m.y, 40), b = proj(h[0], h[1], 16); if (a && b) { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo((a.x + b.x) / 2, Math.min(a.y, b.y) - 14, b.x, b.y); ctx.stroke(); ctx.beginPath(); ctx.arc(b.x, b.y - 3, 4, 0.4, 3.6); ctx.stroke(); } } }
@@ -2233,7 +2232,7 @@ function drawThing2(o) {
   if (o.t === 'bowl') {
     const q = proj(o.x, o.y, 0); if (!q) return; shadow(q.x, q.y, 6 * q.s);
     if (o.boot) { ctx.save(); ctx.translate(q.x, q.y - 8 * q.s); ctx.rotate(o.l * 9); ctx.scale(q.s * 1.4, q.s * 1.4); ctx.lineWidth = lw(q.s) / q.s / 1.4; ctx.fillStyle = INK; pth('M-4,-9 L2,-9 L2,-1 L9,-1 L9,5 L-4,5 Z', 1); ctx.strokeStyle = '#fff'; line(-3, -5, 1, -5); line(-3, -2, 1, -2); ctx.restore(); return; }
-    const r = (o.r || 14) * 0.44 * q.s; ctx.lineWidth = lw(q.s);
+    const r = (o.r || 14) * 0.56 * q.s; ctx.lineWidth = lw(q.s);
     if (o.black) { ctx.save(); ctx.fillStyle = INK; dot(q.x, q.y - r, r); ctx.fillStyle = '#fff'; dot(q.x, q.y - r, r * 0.42); ctx.restore(); }
     else { dot(q.x, q.y - r, r); const a = (o.x + o.y) * 0.12; ctx.beginPath(); ctx.arc(q.x + Math.cos(a) * r * 0.5, q.y - r + Math.sin(a) * r * 0.5, r * 0.27, 0, 6.3); ctx.stroke(); }
     ctx.lineWidth = LW;
@@ -2247,8 +2246,8 @@ function drawThing2(o) {
     ctx.restore();
   }
   else if (o.t === 'ringfx') { ctx.save(); ctx.globalAlpha = o.l / 0.24; ctx.lineWidth = 1.2; ctx.beginPath(); const f = 1 - o.l / 0.24; for (let i = 0; i <= 28; i++) { const a = i / 28 * 6.2832, q = proj(o.x + Math.cos(a) * o.r * (0.3 + f * 0.7), o.y + Math.sin(a) * o.r * (0.3 + f * 0.7), 2); if (q) { if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); } } ctx.stroke(); ctx.restore(); }
-  else if (o.t === 'reel') { const a = proj(o.ox, o.oy, 44), b = proj(o.x, o.y, 12); if (!a || !b) return; ctx.save(); ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo((a.x + b.x) / 2, Math.min(a.y, b.y) - 8, b.x, b.y); ctx.stroke(); ctx.restore(); }
-  else if (o.t === 'golf') { const q = proj(o.x, o.y, 20), g = proj(o.x, o.y, 0); if (!q || !g) return; if (o.hard) { ctx.save(); ctx.translate(q.x, q.y); ctx.scale(q.s * 0.42, q.s * 0.42); ctx.lineWidth = lw(q.s) / q.s / 0.42 * 0.7; studBall(clock * 14); ctx.restore(); } else dot(q.x, q.y, 2.4 * q.s); }
+  else if (o.t === 'reel' || o.t === 'cast') { const a = proj(o.ox, o.oy, 44), b = proj(o.x, o.y, 12); if (!a || !b) return; ctx.save(); ctx.lineWidth = 1.5; if (o.t === 'cast') { ctx.beginPath(); ctx.arc(b.x, b.y + 2, 3.4, -0.3, 3.2); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo((a.x + b.x) / 2, Math.min(a.y, b.y) - 8, b.x, b.y); ctx.stroke(); ctx.restore(); }
+  else if (o.t === 'golf') { const q = proj(o.x, o.y, 20), g = proj(o.x, o.y, 0); if (!q || !g) return; if (o.hard) { ctx.save(); ctx.translate(q.x, q.y); ctx.scale(q.s * 0.42, q.s * 0.42); ctx.lineWidth = lw(q.s) / q.s / 0.42 * 0.7; studBall(clock * 14); ctx.restore(); } else dot(q.x, q.y, 3.6 * q.s); }
   else if (o.t === 'yarn') { const q = proj(o.x, o.y, 6); if (!q) return; ctx.save(); if (o.black) ctx.fillStyle = INK; ctx.lineWidth = lw(q.s); dot(q.x, q.y, 5 * q.s); ctx.lineWidth *= 0.6; ctx.strokeStyle = o.black ? '#fff' : INK; ctx.beginPath(); ctx.ellipse(q.x, q.y, 4.4 * q.s, 2 * q.s, o.l * 12, 0, 6.3); ctx.ellipse(q.x, q.y, 4.4 * q.s, 2 * q.s, o.l * 12 + 1.3, 0, 6.3); ctx.stroke(); ctx.restore(); }
   else if (o.t === 'tangle') {
     ctx.save(); ctx.globalAlpha = Math.min(1, o.l / 0.5); ctx.lineWidth = o.black ? 1.1 : 0.7; ctx.beginPath();
@@ -2256,8 +2255,8 @@ function drawThing2(o) {
     ctx.stroke(); ctx.restore();
   }
   else if (o.t === 'talk') {
-    ctx.save(); ctx.lineWidth = 0.7; ctx.globalAlpha = Math.min(1, o.l / 0.3);
-    for (let j = 1; j <= 4; j++) { const rr = o.r * Math.min(1, (0.6 - o.l) / 0.45 + 0.1) * j / 4; ctx.beginPath(); let pen = false; for (let i = 0; i <= 18; i++) { const a = o.a - o.arc + 2 * o.arc * i / 18, q = proj(o.x + Math.cos(a) * rr, o.y + Math.sin(a) * rr, 30 - j * 6); if (!q) { pen = false; continue; } if (pen) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); pen = true; } ctx.stroke(); }
+    ctx.save(); ctx.globalAlpha = Math.min(1, o.l / 0.3);
+    for (let j = 1; j <= 4; j++) { const rr = o.r * Math.min(1, (0.6 - o.l) / 0.45 + 0.1) * j / 4; ctx.lineWidth = 0.5 + j * 0.45; ctx.beginPath(); let pen = false; for (let i = 0; i <= 18; i++) { const a = o.a - o.arc + 2 * o.arc * i / 18, q = proj(o.x + Math.cos(a) * rr, o.y + Math.sin(a) * rr, 30 - j * 6); if (!q) { pen = false; continue; } if (pen) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); pen = true; } ctx.stroke(); }
     ctx.restore();
   }
   else if (o.t === 'cart') return;
@@ -2316,34 +2315,28 @@ const RED_ = '#d8442f';
 function clipW(W_) { const dd = q => dep(q[0], q[1]) * CC + CH * CS - 32, pts = []; W_.forEach((a, i) => { const b = W_[(i + 1) % W_.length], da = dd(a), db = dd(b); if (da >= 0) pts.push(a); if (da * db < 0) { const f = da / (da - db); pts.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]); } }); return pts.map(q => proj(q[0], q[1], 0)).filter(Boolean); }
 function area(W_, fill, edge) { const Q = clipW(W_); if (Q.length < 3) return; ctx.beginPath(); Q.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); if (fill) { ctx.save(); ctx.fillStyle = fill; ctx.fill(); ctx.restore(); } if (edge) ctx.stroke(); }
 const circ = (x, y, r) => { const o = []; for (let i = 0; i < 28; i++) o.push([x + Math.cos(i * 0.2244) * r, y + Math.sin(i * 0.2244) * r]); return o; };
-const lane = (x, y, ux, uy, len, h) => [[x - uy * h, y + ux * h], [x + ux * len - uy * h, y + uy * len + ux * h], [x + ux * (len + h * 1.2), y + uy * (len + h * 1.2)], [x + ux * len + uy * h, y + uy * len - ux * h], [x + uy * h, y - ux * h]];
-const seg = (x0, y0, x1, y1, z) => { const a = proj(x0, y0, z || 0), b = proj(x1, y1, z || 0); if (a && b) { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); } };
-function aim(x, y, r) { area(circ(x, y, r), null, true); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) seg(x + a * r * 0.6, y + b * r * 0.6, x + a * r * 1.35, y + b * r * 1.35); }
+// a tail behind anything that flies, thick at the thing and thinning out; nothing is drawn where it is going
+function tail(pts, w, col) {
+  const Q = pts.map(q => proj(q[0], q[1], q[2] || 0)), n = Q.length - 1; ctx.strokeStyle = col || INK;
+  for (let i = 0; i < n; i++) if (Q[i] && Q[i + 1]) { ctx.lineWidth = Math.max(0.4, w * (1 - (i + 0.5) / n)); line(Q[i].x, Q[i].y, Q[i + 1].x, Q[i + 1].y); }
+}
+const back = (x, y, ux, uy, len, z, off) => { const o = [], sx = -uy * (off || 0), sy = ux * (off || 0); for (let i = 0; i <= 5; i++) o.push([x + sx - ux * len * i / 5, y + sy - uy * len * i / 5, z]); return o; };
 function drawPaths() {
-  const G1 = 'rgba(0,0,0,0.10)';
-  ctx.save(); ctx.strokeStyle = INK; ctx.lineCap = 'round';
+  ctx.save(); ctx.lineCap = 'round';
   for (const o of things) {
-    ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.globalAlpha = 1;
-    const kx = o.k ? o.k.x : o.nx, ky = o.k ? o.k.y : o.ny;
-    if (o.t === 'bowl') { const v = Math.hypot(o.vx, o.vy) || 1; area(lane(o.x, o.y, o.vx / v, o.vy / v, Math.min(240, o.l * v), o.r), G1, true); }
-    else if (o.t === 'cart') { const v = Math.hypot(o.vx, o.vy) || 1; area(lane(o.x, o.y, o.vx / v, o.vy / v, 150, o.r), G1, true); }
+    if (o.t === 'bowl' || o.t === 'cart') { const v = Math.hypot(o.vx, o.vy) || 1, c = o.t === 'cart'; for (const e of [-0.8, 0, 0.8]) tail(back(o.x - o.vx / v * o.r * 0.6, o.y - o.vy / v * o.r * 0.6, o.vx / v, o.vy / v, e ? 46 : 74, 5, e * o.r * (c ? 0.9 : 0.6)), 2.6); }
     else if (o.t === 'slip') {
-      const ex = o.own ? o.own.x : o.ox, ey = o.own ? o.own.y : o.oy, at = a => { const f = Math.min(1, a / Math.PI); return [o.ox + (ex - o.ox) * f + o.dx * Math.sin(a) * o.rg - o.dy * Math.sin(a * 2) * 45, o.oy + (ey - o.oy) * f + o.dy * Math.sin(a) * o.rg + o.dx * Math.sin(a * 2) * 45]; };
-      const loop = []; for (let i = 0; i <= 22; i++) loop.push(at(i / 22 * Math.PI)); area(loop, 'rgba(0,0,0,0.06)', false);
-      for (let i = 0; i < 22; i++) { const past = (i + 1) / 22 * Math.PI <= o.a; if (!past && i % 2) continue; ctx.lineWidth = past ? 0.7 : 1.7; seg(loop[i][0], loop[i][1], loop[i + 1][0], loop[i + 1][1]); }
+      const ex = o.own ? o.own.x : o.ox, ey = o.own ? o.own.y : o.oy, at = a => { const f = Math.min(1, a / Math.PI); return [o.ox + (ex - o.ox) * f + o.dx * Math.sin(a) * o.rg - o.dy * Math.sin(a * 2) * 45, o.oy + (ey - o.oy) * f + o.dy * Math.sin(a) * o.rg + o.dx * Math.sin(a * 2) * 45, 14]; };
+      const T_ = []; for (let i = 0; i <= 8; i++) T_.push(at(Math.max(0, o.a - i * 0.085))); tail(T_, 3.2);
     }
-    else if (o.t === 'golf') { if (o.x0 != null) { ctx.lineWidth = 2.4; seg(o.x0, o.y0, o.x, o.y, 20); } if (kx != null) { ctx.lineWidth = 1.1; seg(o.x, o.y, kx, ky, 20); ctx.lineWidth = 1.7; aim(kx, ky, 15); } }
-    else if (o.t === 'yarn') { const v = Math.hypot(o.vx, o.vy) || 1, L = o.l * v; area(lane(o.x, o.y, o.vx / v, o.vy / v, L, 7), G1, true); ctx.lineWidth = 0.9; area(circ(o.x + o.vx / v * L, o.y + o.vy / v * L, o.r), null, true); }
-    else if (o.t === 'loaf') { ctx.lineWidth = 1.7; if (o.a > 0) aim(o.tx, o.ty, 17); ctx.lineWidth = 1.1; for (let i = 0; i < 12; i += 2) { const f0 = i / 12, f1 = (i + 1) / 12; if (f0 < o.a) continue; const a = proj(o.sx + (o.tx - o.sx) * f0, o.sy + (o.ty - o.sy) * f0, 10 + Math.sin(f0 * 3.14) * 70), b = proj(o.sx + (o.tx - o.sx) * f1, o.sy + (o.ty - o.sy) * f1, 10 + Math.sin(f1 * 3.14) * 70); if (a && b) line(a.x, a.y, b.x, b.y); } }
-    else if (o.t === 'cake' || o.t === 'candy') { if (o.a < 1) area(circ(o.tx, o.ty, o.t === 'cake' ? 80 : 34), G1, true); }
-    else if (o.t === 'birds') ctx.lineWidth = 1, area(circ(o.x, o.y, o.r || 70), 'rgba(0,0,0,0.08)', true);
-    else if (o.t === 'dog') { const gx = kx != null ? kx : o.arrived ? null : o.bx, gy = kx != null ? ky : o.by; if (gx != null && o.l > 0) { seg(o.x, o.y, gx, gy); aim(gx, gy, 16); } }
-    else if (o.t === 'reel') { const dx = o.ox - o.x, dy = o.oy - o.y, d = Math.hypot(dx, dy) || 1; area(lane(o.x, o.y, dx / d, dy / d, Math.max(0, d - 18), 14), G1, true); }
-    else if (o.t === 'talk') { const n = 18, W_ = o.arc < 3 ? [[o.x, o.y]] : []; for (let i = 0; i <= n; i++) { const a = o.a - o.arc + 2 * o.arc * i / n; W_.push([o.x + Math.cos(a) * o.r, o.y + Math.sin(a) * o.r]); } ctx.globalAlpha = Math.min(1, o.l / 0.3); area(W_, G1, true); }
+    else if (o.t === 'golf') { if (o.x0 != null) { const d = Math.hypot(o.x - o.x0, o.y - o.y0) || 1; tail(back(o.x, o.y, (o.x - o.x0) / d, (o.y - o.y0) / d, Math.min(d, 90), 20), 3); if (o.lx != null) tail([[o.x0, o.y0, 20], [o.lx, o.ly, 20]], 1.6); } }
+    else if (o.t === 'yarn') { const v = Math.hypot(o.vx, o.vy) || 1, ux = o.vx / v, uy = o.vy / v, T_ = []; for (let i = 0; i <= 12; i++) { const w = Math.sin(i * 1.1 + o.l * 14) * i * 0.5; T_.push([o.x - ux * i * 7 - uy * w, o.y - uy * i * 7 + ux * w, 6]); } tail(T_, 2.2); }
+    else if (o.t === 'loaf') { if (o.a > 0) { const T_ = []; for (let i = 0; i <= 6; i++) { const f = Math.max(0, o.a - i * 0.045); T_.push([o.sx + (o.tx - o.sx) * f, o.sy + (o.ty - o.sy) * f, 10 + Math.sin(f * 3.14) * 70]); } tail(T_, 3); } }
+    else if (o.t === 'dog') { if (o.run) for (const e of [-6, 6]) tail(back(o.x - o.vx * 14, o.y - (o.vy || 0) * 14, o.vx, o.vy || 0, 34, 8, e), 2); }
     // red is always something coming at them
-    else if (o.t === 'balloon') { ctx.strokeStyle = RED_; ctx.lineWidth = 1.6; area(circ(o.tx, o.ty, 28), 'rgba(216,68,47,0.12)', true); area(circ(o.tx, o.ty, 28 * Math.min(1, o.a)), null, true); }
+    else if (o.t === 'balloon') { ctx.strokeStyle = RED_; ctx.lineWidth = 1.4; area(circ(o.tx, o.ty, 28), null, true); }
   }
-  for (const b of balls) { const v = Math.hypot(b.vx, b.vy) || 1; ctx.strokeStyle = b.friendly ? INK : RED_; ctx.lineWidth = b.friendly ? 1.4 : 1.8; seg(b.x, b.y, b.x + b.vx / v * 62, b.y + b.vy / v * 62); ctx.lineWidth = 0.8; seg(b.x - b.vx / v * 26, b.y - b.vy / v * 26, b.x, b.y, 9); }
+  for (const b of balls) { const v = Math.hypot(b.vx, b.vy) || 1; tail(back(b.x, b.y, b.vx / v, b.vy / v, 48, 9), 3, b.friendly ? INK : RED_); }
   ctx.restore();
 }
 function drawWorld() {

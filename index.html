@@ -32,7 +32,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
 <script src="text.js"></script>
 <script>
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const BUILD = 'build 2026-12-22 23:59';
+const BUILD = 'build 2026-12-23 07:56';
 const TOUCH = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
 const INK = '#111', LW = 1.1, TOP = -220, BOT = 140;
 let W, H, S, VW, VH, dpr;
@@ -851,7 +851,7 @@ function knock(k, dx, dy, pw, flatFly, style) {
     Q[i * 3 + 2] = P[i * 3 + 2] - (vz * (0.7 + rand() * 0.6) - tw * 260) * RH;
   }
   if (fall === 'pan') { fr = 0.9; max = 1.2; }
-  rags.push({ P, Q, age: 0, still: 0, pw: fall === 'pan' ? 0 : pw, fr, bn, max, lump: rand() < 0.4, tier: k.tier, sc, cash: k.type === 6 ? 10 + Math.floor(rand() * 6) : 0, kite: k.type === 7 });
+  rags.push({ P, Q, age: 0, still: 0, pw: fall === 'pan' ? 0 : pw, fr, bn, max, lump: rand() < 0.4, tier: k.tier, sc, cash: k.type === 6 ? 10 + Math.floor(rand() * 6) : 0, kite: k.type === 7, kt: k.type });
   if (k.type === 3) flyers.push({ kind: 'scoot', x: k.x, y: k.y, z: 6, vx: dx * sp * 0.7 + rand() * 60 - 30, vy: dy * sp * 0.7 + rand() * 60 - 30, vz: 200 + rand() * 100, rot: 0 });
   if (rand() < 0.3) flyers.push({ x: k.x, y: k.y, z: 10, vx: dx * sp * 0.5 + rand() * 80 - 40, vy: rand() * 80 - 40, vz: 260 + rand() * 120, rot: 0 });
   if (rand() < 0.3) drops.push({ x: k.x, y: k.y, z: 16, vx: dx * sp * 0.45 + rand() * 120 - 60, vy: dy * sp * 0.45 + rand() * 120 - 60, vz: 230 + rand() * 130 });
@@ -894,7 +894,7 @@ function updateRags(dt) {
     if (r.still > 0.25 || r.age > r.max) {
       // anyone who comes down in the pond is not seen again
       if (Math.hypot(P[6], P[7]) < POND - 14) { for (let i = 0; i < 3; i++) puffs.push({ x: P[6] + rand() * 30 - 15, y: P[7] + rand() * 30 - 15, l: 0.18 }); sfx('splash'); r.done = true; continue; }
-      bodies.push({ x: P[6], y: P[7], P: Float32Array.from(P), lump: r.lump, tier: r.tier, sc: r.sc, kite: r.kite });
+      bodies.push({ x: P[6], y: P[7], P: Float32Array.from(P), lump: r.lump, tier: r.tier, sc: r.sc, kite: r.kite, kt: r.kt });
       if (rand() < 0.045) coins.push({ x: P[6] + 10, y: P[7], toy: true, v: 0 });
       if (r.cash) coins.push({ x: P[6], y: P[7] - 8, v: r.cash });
       else if (rand() < 0.6) coins.push({ x: P[6] + rand() * 16 - 8, y: P[7] + 6 + rand() * 6, v: rand() < 0.4 ? 2 : 1 });
@@ -1068,6 +1068,7 @@ function goHome(why) {
   if (st === 'over') return;
   if (duo && !why && net) net.send(duo.chan, { t: 'home' });
   overWhy = why; overDuo = !!duo; overLine = pick(G.m.length > 1 || duo ? 'part.gang' : 'part.alone'); endDuo();
+  for (const m of G.m) { m.sw = 0; m.ring = 0; m.slamT = 0; m.hurt = 0; m.mv = 0; } G.rub = 0;
   G.hp = Math.max(0, G.hp); st = 'over'; modalT = 0; joy = null; choice = null; sendRun();
 }
 function update(dt) {
@@ -1635,12 +1636,12 @@ function drawKidX(k) {
   const q = proj(k.x, k.y, 0); if (!q) return;
   const sc = k.type === 5 ? 0.62 : 1, s = q.s * sc;
   shadow(q.x, q.y, (k.type === 3 ? 10 : 7) * s);
-  const run = k.stun > 0 ? k.ph : k.ph + t * (k.type === 6 ? 7 : 14), sn = Math.sin(run), away = dep(k.x, k.y) < dep(p.x, p.y) - 6, B = lw(q.s) / s, T = B * 0.6;
+  const run = k.stun > 0 ? k.ph : k.ph + t * (k.type === 6 ? 7 : 14), sn = Math.sin(run), nice = k.nice, away = nice ? k.back : dep(k.x, k.y) < dep(p.x, p.y) - 6, B = lw(q.s) / s, T = B * 0.6;
   const an = k.an > 0 ? k.an / 0.3 : 0, face = on => { if (on) { ctx.save(); ctx.fillStyle = INK; } else ctx.restore(); };
   ctx.save(); ctx.translate(q.x, q.y); ctx.scale(q.x < PMX ? s : -s, s); ctx.lineWidth = B;
   if (k.type === 3) {
     const push = k.wait > 0 ? 0 : sn;
-    ctx.lineWidth = T; line(-13, -8, -19, -8); line(-12, -14, -17, -14); line(-13, -20, -16, -20); ctx.lineWidth = B;
+    if (!nice) { ctx.lineWidth = T; line(-13, -8, -19, -8); line(-12, -14, -17, -14); line(-13, -20, -16, -20); ctx.lineWidth = B; }
     dot(-8, -2, 2); dot(9, -2, 2); ctx.save(); ctx.strokeStyle = '#3f9d5a'; ctx.lineWidth = B * 2.4; line(-8, -3.6, 9, -3.6); line(9, -3.6, 7.4, -18); line(4.6, -18, 10.2, -18); ctx.restore();
     limb(1.5, -10, 2, -4.2, 1.5); limb(-1.5, -10, -4 - push * 2.5, -5.6, 1.5); limb(-4 - push * 2.5, -5.6, -7 - push * 4, -1.4 - Math.max(0, push) * 2, 1.3);
     pth('M-3.4,-10 L4.4,-10 L5,-6.8 L-3.6,-6.8 Z', 1); pth('M-3.2,-17 L4.8,-17 L4.6,-10 L-3.4,-10 Z', 1);
@@ -1648,26 +1649,26 @@ function drawKidX(k) {
     dot(1.2, -22, 5.3);
     pth('M-4.5,-22.6 Q-4.6,-29.6 1.2,-29.6 Q7,-29.6 6.9,-22.6 Z', 1);
     ctx.lineWidth = T; pth('M-1.6,-29 Q1.2,-26 4,-29 M-3.6,-22.6 L-2,-17.6');
-    if (!away) { pth('M-1.4,-21.8 L1,-21 M5,-21.8 L2.8,-21 M-0.4,-18.4 l1,0.8 l1,-0.8 l1,0.8 l1,-0.8'); face(1); ctx.beginPath(); ctx.arc(0.2, -20.2, 0.6, 0, 6.3); ctx.arc(3.6, -20.2, 0.6, 0, 6.3); ctx.fill(); face(0); }
+    if (!away) { pth(nice ? 'M-0.4,-18.8 Q1.8,-16.8 4,-18.8' : 'M-1.4,-21.8 L1,-21 M5,-21.8 L2.8,-21 M-0.4,-18.4 l1,0.8 l1,-0.8 l1,0.8 l1,-0.8'); face(1); ctx.beginPath(); ctx.arc(0.2, -20.2, 0.6, 0, 6.3); ctx.arc(3.6, -20.2, 0.6, 0, 6.3); ctx.fill(); face(0); }
   } else if (k.type === 5) {
     const a = k.cling ? 0 : sn * 2;
     line(-2.4, -4.6, -2.8 - a, 0); line(2.4, -4.6, 2.8 + a, 0); line(-2.8 - a, 0, -5 - a, 0); line(2.8 + a, 0, 5 + a, 0);
     pth('M-4.6,-13 L4.6,-13 L5.2,-5.4 Q0,-2.4 -5.2,-5.4 Z', 1);
     ctx.save(); ctx.fillStyle = '#f2c94c'; pth('M-5.05,-8.2 Q0,-6.2 5.05,-8.2 L5.2,-5.4 Q0,-2.4 -5.2,-5.4 Z', 1); ctx.restore();
-    const up = k.cling ? -8 : 0;
+    const up = nice ? 4.6 : k.cling ? -8 : 0;
     line(-4.4, -11.6, -8.6, -12.6 + up + a); line(4.4, -11.6, 8.6, -12.6 + up - a); dot(-8.6, -12.6 + up + a, 1.2); dot(8.6, -12.6 + up - a, 1.2);
     dot(0, -19.6, 7);
     pth('M0,-26.6 q-3,-3 0,-4.4 q3,1 0.6,3');
     ctx.lineWidth = T;
-    if (!away) { face(1); ctx.beginPath(); ctx.arc(-2.6, -20.4, 1, 0, 6.3); ctx.arc(2.6, -20.4, 1, 0, 6.3); ctx.fill(); face(0); dot(0, -16.4, 1.7); ctx.beginPath(); ctx.arc(0, -14.6, 1.2, 0, 6.3); ctx.stroke(); pth('M-4.4,-22.6 L-1.6,-22 M4.4,-22.6 L1.6,-22'); }
+    if (!away) { face(1); ctx.beginPath(); ctx.arc(-2.6, -20.4, 1, 0, 6.3); ctx.arc(2.6, -20.4, 1, 0, 6.3); ctx.fill(); face(0); dot(0, -16.4, 1.7); ctx.beginPath(); ctx.arc(0, -14.6, 1.2, 0, 6.3); ctx.stroke(); if (!nice) pth('M-4.4,-22.6 L-1.6,-22 M4.4,-22.6 L1.6,-22'); }
   } else if (k.type === 4) {
     for (const sd of [-1, 1]) { const lift = Math.max(0, sd * sn); limb(sd * 2, -9.5, sd * 2.4 + lift * sd, -5.4 - lift * 1.6, 1.5); limb(sd * 2.4 + lift * sd, -5.4 - lift * 1.6, sd * 2.6, -1.2 - lift * 4.2, 1.3); ctx.beginPath(); ctx.ellipse(sd * 2.6 + 0.8, -0.6 - lift * 4.2, 2.4, 1.3, 0, 0, 6.3); ctx.fill(); ctx.stroke(); }
     ctx.translate(0, -Math.abs(sn) * 1.3);
     pth('M-4.4,-9.5 L4.4,-9.5 L5.4,-4.6 L0.8,-4.6 L0,-6.8 L-0.8,-4.6 L-5.4,-4.6 Z', 1); pth('M-4,-17 L4,-17 L4.2,-9.5 L-4.2,-9.5 Z', 1);
     ctx.lineWidth = T; pth('M-2,-14.6 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0'); ctx.lineWidth = B;
-    const hx = 8.4 + an * 5, hy = -25 + an * 7;
-    ctx.beginPath(); ctx.moveTo(4, -16); ctx.lineTo(7.6, -19); ctx.lineTo(hx, hy); ctx.moveTo(-4, -16); ctx.lineTo(-7, -12); ctx.lineTo(-8, -9); ctx.stroke();
-    ctx.save(); ctx.fillStyle = '#6bb6e0'; if (an < 0.3) { dot(hx + 0.6, hy - 4, 3.6); line(hx + 0.2, hy - 0.6, hx + 1, hy + 0.6); }
+    const hx = nice ? 7.6 : 8.4 + an * 5, hy = nice ? -9.4 : -25 + an * 7;
+    ctx.beginPath(); ctx.moveTo(4, -16); ctx.lineTo(nice ? 6.8 : 7.6, nice ? -12.6 : -19); ctx.lineTo(hx, hy); ctx.moveTo(-4, -16); ctx.lineTo(-7, -12); ctx.lineTo(-8, -9); ctx.stroke();
+    ctx.save(); ctx.fillStyle = '#6bb6e0'; if (nice) dot(hx + 0.6, hy + 3.4, 3.2); else if (an < 0.3) { dot(hx + 0.6, hy - 4, 3.6); line(hx + 0.2, hy - 0.6, hx + 1, hy + 0.6); }
     dot(-8.6, -6, 3.2); ctx.restore(); line(-8.6, -9.2, -8.2, -10.2);
     dot(0, -22, 5.3);
     pth('M-5.3,-23.4 Q-5,-28.6 0,-28.6 Q5,-28.6 5.3,-23.4 Z', 1); pth('M-5.3,-23.4 L-9.6,-22.6 L-5,-25');
@@ -1685,7 +1686,7 @@ function drawKidX(k) {
     face(1); pth('M-5.3,-22.6 Q-5.8,-28.8 0,-28.6 Q6,-28.6 5.3,-22.2 Q2,-26.2 -2,-25.6 Q-4,-25.2 -5.3,-22.6 Z', 1); face(0);
     ctx.lineWidth = T;
     if (!away) pth('M-3.2,-22.6 q1,-1 2,0 M1.2,-22.6 q1,-1 2,0 M-0.4,-22 L0.6,-20 M-1.4,-18.8 Q1,-18 2.6,-19.6');
-    ctx.save(); ctx.scale(q.x < PMX ? 1 : -1, 1); ctx.fillStyle = INK; ctx.font = 'italic 7px Georgia,serif'; ctx.textAlign = 'center'; ctx.fillText('$', 0, -33 - Math.abs(Math.sin(clock * 3)) * 2); ctx.restore();
+    if (!nice) { ctx.save(); ctx.scale(q.x < PMX ? 1 : -1, 1); ctx.fillStyle = INK; ctx.font = 'italic 7px Georgia,serif'; ctx.textAlign = 'center'; ctx.fillText('$', 0, -33 - Math.abs(Math.sin(clock * 3)) * 2); ctx.restore(); }
   }
   ctx.lineWidth = B;
   if (k.stun > 0) { ctx.lineWidth = T; for (let i = 0; i < 3; i++) { const a = clock * 5 + i * 2.1, x = Math.cos(a) * 7, y = -34 + Math.sin(a) * 2; line(x - 1.6, y, x + 1.6, y); line(x, y - 1.6, x, y + 1.6); } }
@@ -1696,7 +1697,7 @@ function drawKid(k) {
   if (k.type >= 3) return drawKidX(k);
   const q = proj(k.x, k.y, 0); if (!q) return;
   shadow(q.x, q.y, 7 * q.s);
-  const run = k.stun > 0 ? k.ph : k.ph + t * 14, sn = Math.sin(run), away = dep(k.x, k.y) < dep(p.x, p.y) - 6, B = lw(q.s) / q.s, T = B * 0.6;
+  const run = k.stun > 0 ? k.ph : k.ph + t * 14, sn = Math.sin(run), nice = k.nice, away = nice ? k.back : dep(k.x, k.y) < dep(p.x, p.y) - 6, B = lw(q.s) / q.s, T = B * 0.6;
   const an = k.an > 0 ? k.an / 0.3 : 0;
   ctx.save(); ctx.translate(q.x, q.y); ctx.scale(q.x < PMX ? q.s : -q.s, q.s); ctx.lineWidth = B;
   for (const sd of [-1, 1]) {
@@ -1711,11 +1712,11 @@ function drawKid(k) {
   ctx.lineWidth = T; pth('M-4.1,-14.6 L4.1,-14.6 M-4.1,-12.2 L4.1,-12.2'); ctx.lineWidth = B;
   for (const sd of [-1, 1]) {
     const a = Math.sin(run * 0.9 + sd * 1.3), thr = sd > 0 && k.type === 2 ? an : 0;
-    const ex = sd * 7.6, ey = -19 + a * 1.6, hx = sd * 8.4 + a * 2 + thr * 4, hy = -25.4 + a * 2.4 + thr * 6;
+    const ex = nice ? sd * 6 : sd * 7.6, ey = nice ? -12.6 : -19 + a * 1.6, hx = nice ? sd * 6.4 + sn * 1.3 : sd * 8.4 + a * 2 + thr * 4, hy = nice ? -8.8 : -25.4 + a * 2.4 + thr * 6;
     ctx.beginPath(); ctx.moveTo(sd * 4, -16); ctx.lineTo(ex, ey); ctx.lineTo(hx, hy); ctx.stroke();
     dot(hx, hy, 1.1);
     if (sd > 0 && k.type === 2) {
-      ctx.save(); ctx.translate(hx, hy); ctx.rotate(-0.5 + a * 0.3 + thr * 1.4);
+      ctx.save(); ctx.translate(hx, hy); ctx.rotate(nice ? 2.7 : -0.5 + a * 0.3 + thr * 1.4);
       line(0, 0, 0, -5); ctx.beginPath(); ctx.ellipse(0, -9, 3, 4.2, 0, 0, 6.3); ctx.fill(); ctx.stroke();
       ctx.lineWidth = T; pth('M-2.6,-9 L2.6,-9 M-2,-11 L2,-11 M-2,-7 L2,-7 M0,-13 L0,-5 M-1.4,-12.6 L-1.4,-5.4 M1.4,-12.6 L1.4,-5.4'); ctx.restore(); ctx.lineWidth = B;
     }
@@ -1730,7 +1731,8 @@ function drawKid(k) {
   else { const hs = k.tier === 1 ? 1.9 : 1; for (let i = -2; i <= 2; i++) line(i * 1.8, -26.6 + Math.abs(i) * 0.5, i * 2.5 * (hs > 1 ? 1.3 : 1) + (hs > 1 ? Math.sin(run + i) : 0), -26.6 - (3.4 + Math.abs(sn) * 1.2) * hs + Math.abs(i) * 0.7); }
   ctx.lineWidth = T;
   if (k.type === 2) pth('M-5.2,-24.2 L5.2,-24.2 M-5.3,-23 L5.3,-23');
-  if (!away) {
+  if (nice) { if (!away) { pth('M-3.2,-24.4 Q-1.9,-25.4 -0.8,-24.6 M3.2,-24.4 Q1.9,-25.4 0.8,-24.6 M-2.2,-20 Q0,-17.8 2.2,-20'); ctx.save(); ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(-1.9, -22.4, 0.6, 0, 6.3); ctx.arc(1.9, -22.4, 0.6, 0, 6.3); ctx.fill(); ctx.restore(); } }
+  else if (!away) {
     pth('M-3.4,-24.6 L-0.9,-23.6 M3.4,-24.6 L0.9,-23.6');
     ctx.save(); ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(-1.9, -22.6, 0.6, 0, 6.3); ctx.arc(1.9, -22.6, 0.6, 0, 6.3);
     ctx.ellipse(0, -19.6, 1.7, 1.1 + Math.abs(sn) * 0.7, 0, 0, 6.3); ctx.fill(); ctx.restore();
@@ -2007,11 +2009,20 @@ function drawImp(k) {
 }
 const BIGLOOK = [{ body: 'blazer', neck: 'tie', glasses: 'dark', mouth: 'frown', brows: 'angry' }, { body: 'cardigan', neck: 'pearls', glasses: 'dark', mouth: 'frown', brows: 'angry', legs: 'stockings', skirt: 1, lady: 1, back: 'bun' }];
 // a parent, or at closing time a groundskeeper: grown-ups, drawn a size up
+function niceKid(x, y, type, k) {
+  // each drifts off a little way from where the old people stood, at a stroll
+  const h = hash(x * 1.7 + y * 0.9), h2 = hash(x * 0.3 - y * 2.1), dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy) || 1, out = Math.min(1, modalT / 9) * (30 + h * 90);
+  let nx = x + dx / d * out + Math.cos(clock * 0.5 + h * 6.3) * 12, ny = y + dy / d * out + Math.sin(clock * 0.4 + h2 * 6.3) * 12;
+  const pd = Math.hypot(nx, ny) || 1; if (pd < POND + 14) { nx = nx / pd * (POND + 14); ny = ny / pd * (POND + 14); }
+  if (type >= 8) return { x: nx, y: ny, f: () => drawBig({ x: nx, y: ny, type, ph: 0, an: 0, mum: k ? k.mum : h < 0.5, nice: true }) };
+  return { x: nx, y: ny, f: () => { drawKid({ x: nx, y: ny, type: type === 7 ? 0 : type | 0, tier: 0, ph: h * 6 + clock * 4 - t * (type === 6 ? 7 : 14), stun: 0, an: 0, nice: true, back: h2 < 0.35 }); if (type === 7) drawKite(nx, ny); } };
+}
+const CALM = { body: 'blazer', neck: 'tie', glasses: 'none', mouth: 'smile', brows: 'thin' }, CALMUM = { ...BIGLOOK[1], glasses: 'round', mouth: 'smile', brows: 'thin' };
 function drawBig(k) {
   const q = proj(k.x, k.y, 0); if (!q) return;
   const dx = p.x - k.x, dy = p.y - k.y, d = Math.hypot(dx, dy) || 1, v = viewOf(dx / d, dy / d);
   shadow(q.x, q.y, 18 * q.s);
-  drawMan(q.x, q.y, q.s * (k.type === 8 ? 1.3 : 1.2), v[0], v[1], k.ph + (st === 'over' ? 0 : t * 1.1), k.type === 8 ? { mv: st === 'over' ? 0 : 1, hat: k.mum ? 11 : 10, st: BIGLOOK[k.mum ? 1 : 0], hurt: k.an > 0 ? 0.1 : 0, coat: 0 } : { mv: st === 'over' ? 0 : 1, cap: true, hat: 1, st: { body: 'donkey', neck: 'none', glasses: 'none', mouth: 'jowls' }, coat: 0 });
+  drawMan(q.x, q.y, q.s * (k.type === 8 ? 1.3 : 1.2), v[0], v[1], k.ph + (st === 'over' ? 0 : t * 1.1), k.type === 8 ? { mv: st === 'over' ? 0 : 1, hat: k.mum ? 11 : 10, st: k.nice ? (k.mum ? CALMUM : CALM) : BIGLOOK[k.mum ? 1 : 0], hurt: k.an > 0 ? 0.1 : 0, coat: 0 } : { mv: st === 'over' ? 0 : 1, cap: true, hat: 1, st: { body: 'donkey', neck: 'none', glasses: 'none', mouth: 'jowls' }, coat: 0 });
 }
 function drawKite(x, y) {
   const h = proj(x, y, 20), k = proj(x + 14, y + 10, 92 + Math.sin(clock * 1.3 + x) * 6); if (!h || !k) return;
@@ -2089,7 +2100,7 @@ const nearest = (list, ok) => { let b = null, bd = 1e9; for (const o of list) { 
 function drawWorld() {
   shx = shake > 0 ? (rand() - 0.5) * 3 : 0; shy = shake > 0 ? (rand() - 0.5) * 3 : 0;
   setCam();
-  const serene = st === 'over' && camYaw > 2.6, fx = cam.x + cY * 300, fy = cam.y + sY * 300;
+  const serene = st === 'over', fx = cam.x + cY * 300, fy = cam.y + sY * 300;
 
   // grass, and the worn paths from the pond out to the four corners of the day
   ctx.save(); ctx.globalAlpha = 0.4; ctx.lineWidth = 0.7;
@@ -2145,8 +2156,8 @@ function drawWorld() {
   ground.sort((a, b) => b.d - a.d);
   for (const { b } of ground) {
     if (b.drop) { if (!serene) drawDrop(b.x, b.y, 0, true, b.r); }
-    else if (b.shoe) { if (!serene || b.kind) drawShoe(b.x, b.y, 0, b.r, b.kind); }
-    else if (serene) list.push({ x: b.x, y: b.y, f: () => { const px = b.x + Math.cos(clock * 0.8 + b.x) * 16, py = b.y + Math.sin(clock * 0.6 + b.y) * 16; drawKid({ x: px, y: py, type: b.sc < 1 ? 5 : 0, tier: 0, ph: b.x + clock * 5 - t * 14, stun: 0 }); if (b.kite) drawKite(px, py); } });
+    else if (b.shoe) { if (!serene) drawShoe(b.x, b.y, 0, b.r, b.kind); }
+    else if (serene) list.push(niceKid(b.x, b.y, b.kt));
     else drawRag(b.P, false, b.lump, b.tier, 0, b.sc);
   }
   for (const u of puddles) {
@@ -2191,13 +2202,14 @@ function drawWorld() {
       list.push({ x, y, f: () => drawProp(x, y, tree) });
     }
   }
-  for (const o of things) list.push({ x: o.x, y: o.y, f: () => drawThing2(o) });
+  if (!serene) for (const o of things) list.push({ x: o.x, y: o.y, f: () => drawThing2(o) });
   for (const n of NPCS) if (!n.met && seen(n.x, n.y)) list.push({ x: n.x, y: n.y, f: () => drawNpc(n) });
-  for (const k of kids) if (seen(k.x, k.y)) list.push({ x: k.x, y: k.y, f: k.type >= 8 ? () => drawBig(k) : serene ? () => { drawKid({ ...k, x: k.x + Math.cos(clock * 0.8 + k.ph) * 16, y: k.y + Math.sin(clock * 0.6 + k.ph) * 16, type: k.type === 7 ? 0 : k.type, tier: 0, ph: k.ph + clock * 5 - t * 14, stun: 0, an: 0, cling: false }); if (k.type === 7) drawKite(k.x, k.y); } : k.type === 7 ? () => drawImp(k) : () => drawKid(k) });
-  for (const r of rags) list.push({ x: r.P[6], y: r.P[7], f: () => drawRag(r.P, true, r.lump, r.tier, 0, r.sc) });
-  for (const f of flyers) list.push({ x: f.x, y: f.y, f: () => drawShoe(f.x, f.y, f.z, f.kind ? f.rot * 0.4 : f.rot, f.kind) });
-  for (const d of drops) list.push({ x: d.x, y: d.y, f: () => drawDrop(d.x, d.y, d.z, false) });
-  for (const b of balls) list.push({ x: b.x, y: b.y, f: () => {
+  if (serene) { for (const k of kids) if (seen(k.x, k.y)) list.push(niceKid(k.x, k.y, k.type, k)); for (const r of rags) list.push(niceKid(r.P[6], r.P[7], r.kt)); }
+  else for (const k of kids) if (seen(k.x, k.y)) list.push({ x: k.x, y: k.y, f: k.type >= 8 ? () => drawBig(k) : k.type === 7 ? () => drawImp(k) : () => drawKid(k) });
+  if (!serene) for (const r of rags) list.push({ x: r.P[6], y: r.P[7], f: () => drawRag(r.P, true, r.lump, r.tier, 0, r.sc) });
+  if (!serene) for (const f of flyers) list.push({ x: f.x, y: f.y, f: () => drawShoe(f.x, f.y, f.z, f.kind ? f.rot * 0.4 : f.rot, f.kind) });
+  if (!serene) for (const d of drops) list.push({ x: d.x, y: d.y, f: () => drawDrop(d.x, d.y, d.z, false) });
+  if (!serene) for (const b of balls) list.push({ x: b.x, y: b.y, f: () => {
     const g = proj(b.x, b.y, 0), q = proj(b.x, b.y, 9); if (!g || !q) return;
     line(g.x - b.r * g.s, g.y, g.x + b.r * g.s, g.y);
     ctx.beginPath(); ctx.arc(q.x, q.y, b.r * q.s, 0, 6.3); ctx.fill(); ctx.stroke();
@@ -2215,7 +2227,7 @@ function drawWorld() {
   list.sort((a, b) => b.d - a.d);
   for (const o of list) o.f();
 
-  for (const f of puffs) {
+  if (!serene) for (const f of puffs) {
     const q = proj(f.x, f.y, 14); if (!q) continue;
     const r = (6 + (0.18 - f.l) * 60) * q.s;
     for (let i = 0; i < 5; i++) { const a = i * 1.26; line(q.x + Math.cos(a) * r, q.y + Math.sin(a) * r, q.x + Math.cos(a) * (r + 4 * q.s), q.y + Math.sin(a) * (r + 4 * q.s)); }
@@ -2229,7 +2241,7 @@ function drawWorld() {
     ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.strokeText(sh.text, x, y);
     ctx.fillStyle = INK; ctx.fillText(sh.text, x, y); ctx.restore();
   }
-  for (const b of bolts) {
+  if (!serene) for (const b of bolts) {
     ctx.save(); ctx.lineWidth = 1.6; ctx.beginPath();
     for (let i = 0; i < b.pts.length - 1; i++) {
       const a = proj(b.pts[i][0], b.pts[i][1], 16), c = proj(b.pts[i + 1][0], b.pts[i + 1][1], 14); if (!a || !c) continue;

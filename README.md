@@ -12,7 +12,7 @@ Grudges, yo-yos and umbrella upgrades are saved in the browser on the device you
 
 ## Today's park
 
-When the game can reach its database, every player walks the same park for the day: the same characters in the same places, and a sample of the children each player knocked out stays on the ground for everyone else, drawn fainter than your own. A board shows who walked furthest. The park is cleared at midnight, Toronto time. Without a connection the game falls back to a random park of your own.
+When the game can reach its database, every player walks the same park for the day: the same characters in the same places, and a sample of the children each player knocked out stays on the ground for everyone else, drawn fainter than your own. A board shows who walked furthest. The children on the ground are swept up after an hour, and now and then a groundskeeper drags one off while you play. The layout and the board reset at midnight, Toronto time. Without a connection the game falls back to a random park of your own.
 
 The database is a Supabase project. Players can only reach it through two functions, `park_today` and `park_finish`; the tables themselves are closed. The key in `index.html` is the public one and is meant to be visible.
 

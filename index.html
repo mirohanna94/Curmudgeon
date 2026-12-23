@@ -31,7 +31,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
 <canvas id="c" aria-label="Curmudgeon, a game drawn in black ink. Left thumb walks, he swings on his own."></canvas>
 <script>
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const BUILD = 'build 2026-12-22 19:34';
+const BUILD = 'build 2026-12-22 19:38';
 const TOUCH = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
 const INK = '#111', LW = 1.1, TOP = -220, BOT = 140;
 let W, H, S, VW, VH, dpr;
@@ -115,7 +115,7 @@ const WTEXT = [
 ];
 const PUTEXT = { taser: 'Lightning jumps between up to six of them.', bat: 'One of them goes through all the others.', teeth: 'They bounce about the park, biting whatever they run into.', bone: 'Clement goes wherever it lands.', bread: 'One stunned child, then pigeons.', bowl: 'Rolls in a straight line through everything.' };
 let offerI = -1;
-let pickC = null, puddles = [], rile = 0;
+let pickC = null, puddles = [], rile = 0, keeper = null, keeperT = 14;
 const PU = {
   taser: { label: 'zap', cd: 6 }, bat: { label: 'bat', cd: 5 }, teeth: { label: 'teeth', cd: 9 },
   bone: { label: 'bone', cd: 12 }, bread: { label: 'bread', cd: 8 }, bowl: { label: 'bowl', cd: 4 }
@@ -381,7 +381,7 @@ function reset() {
   kids = []; flyers = []; rags = []; drops = []; shouts = []; bolts = []; shoutT = 2; bodies = []; balls = []; coins = []; puffs = [];
   cam = 0; camYaw = 0; panX = 0; t = 0; spawnT = 1.5; usedBench = {}; met = {};
   money = 0; ko = 0; maxX = 0; benchN = 0; prices = { dog: 8, ferrule: 25, insoles: 30, hands: 35, magnet: 20 }; near = null;
-  things = []; picks = []; puddles = []; rile = 0; nextPick = 500; toast = null; swatted = {};
+  things = []; picks = []; puddles = []; rile = 0; keeper = null; keeperT = 14; nextPick = 500; toast = null; swatted = {};
 }
 reset();
 
@@ -490,7 +490,33 @@ function zap() {
   return true;
 }
 
+// now and then the groundskeeper walks in, takes one of the children by the ankles and drags it out of the park
+function tickKeeper(dt) {
+  if (!keeper) {
+    if ((keeperT -= dt) > 0) return;
+    keeperT = 16 + rand() * 16;
+    const pool = bodies.filter(b => b.P).concat(sharedRun ? shared : []).filter(b => { const d = ((b.x - p.x) % LAP + LAP) % LAP; return d > 60 && d < 520; });
+    if (!pool.length) return;
+    const b = pool[Math.floor(rand() * pool.length)], bx = p.x + ((b.x - p.x) % LAP + LAP) % LAP;
+    keeper = { b, off: bx - b.x, x: bx + 20, y: TOP - 150, fx: 0, fy: 1, walk: 0, drag: false };
+    return;
+  }
+  const k = keeper, b = k.b, bx = b.x + k.off;
+  if (!k.drag) {
+    const dx = bx - 12 - k.x, dy = b.y - k.y, d = Math.hypot(dx, dy) || 1;
+    k.x += dx / d * 95 * dt; k.y += dy / d * 95 * dt; k.fx = dx / d; k.fy = dy / d; k.walk += dt;
+    if (d < 6) k.drag = true;
+  } else {
+    // he walks backwards toward the edge, and the child comes with him
+    const sx = -0.25 * 50 * dt, sy = -50 * dt;
+    k.x += sx; k.y += sy; k.fx = 0.25; k.fy = 1; k.walk += dt * 0.7;
+    b.x += sx; b.y += sy; for (let i = 0; i < 33; i += 3) { b.P[i] += sx; b.P[i + 1] += sy; }
+    if (k.y < TOP - 160) { bodies = bodies.filter(q => q !== b); shared = shared.filter(q => q !== b); keeper = null; }
+  }
+  if (keeper && Math.abs(k.x - p.x) > 900) keeper = null;
+}
 function updatePicks(dt) {
+  tickKeeper(dt);
   if (p.x > nextPick - 900) { picks.push({ x: nextPick, y: TOP + 30 + rand() * (BOT - TOP - 60), w: 1 + Math.floor(rand() * 4), r: rand() * 6 }); nextPick += 800 + rand() * 500; }
   for (const c of picks) {
     const d = Math.hypot(c.x - p.x, c.y - p.y);
@@ -1512,9 +1538,9 @@ function drawWorld() {
   }
   ctx.restore();
   // everything left on the ground stays where it fell, so each lap walks back through it
-  const ground = bodies.map(b => ({ b, off: 0, d: dep(b.x, b.y) }));
+  const ground = bodies.map(b => ({ b, off: keeper && keeper.b === b ? keeper.off : 0, d: dep(b.x, b.y) }));
   // other people's children from today's park, drawn fainter than his own
-  if (sharedRun) for (const b of shared) ground.push({ b, off: 0, d: dep(b.x, b.y), faint: true });
+  if (sharedRun) for (const b of shared) ground.push({ b, off: keeper && keeper.b === b ? keeper.off : 0, d: dep(b.x, b.y), faint: true });
   ground.sort((a, b) => b.d - a.d);
   for (const { b, off, faint } of ground) { ctx.globalAlpha = faint ? 0.38 : 1; if (b.drop) drawDrop(b.x, b.y, 0, true, b.r); else if (b.shoe) drawShoe(b.x, b.y, 0, b.r, b.kind); else drawRag(b.P, false, b.lump, b.tier, off, b.sc); }
   ctx.globalAlpha = 1;
@@ -1563,6 +1589,11 @@ function drawWorld() {
   const side = WEAP[p.weapon].kind === 'sides', vx = p.sw > 0 && !side ? p.ax : p.fx, vy = p.sw > 0 && !side ? p.ay : p.fy;
   const pv = viewOf(vx, vy, p.x);
   list.push({ x: p.x, y: p.y, f: () => manAt(p.x, p.y, pv[0], pv[1], p.walk, { w: p.weapon, sw: p.sw, mv: p.mv, hurt: p.hurt, taser: p.pu === 'taser', rage: Math.max(0, Math.min(1, (50 - p.hp) / 45)) }) });
+  if (keeper) list.push({ x: keeper.x, y: keeper.y, f: () => {
+    const k = keeper, v = viewOf(k.drag ? -k.fx : k.fx, k.drag ? -k.fy : k.fy, k.x);
+    manAt(k.x, k.y, v[0], v[1], k.walk, { cap: true, mv: 1 });
+    if (k.drag) { const a = proj(k.x, k.y, 26), c = proj(k.b.P[24] + k.off, k.b.P[25], 2), e = proj(k.b.P[30] + k.off, k.b.P[31], 2); if (a && c && e) { line(a.x, a.y, c.x, c.y); line(a.x, a.y, e.x, e.y); } }
+  } });
   if (p2 && duo) list.push({ x: p2.x, y: p2.y, f: () => drawOther(p2, 1, nameOf(duo.a, duo.b)) });
   if (sharedRun) for (const id in others) { const o = others[id]; if (duo && id === duo.id) continue; list.push({ x: o.x, y: o.y, f: () => drawOther(o, 0.4, nameOf(o.a, o.b)) }); }
   for (const o of list) o.d = dep(o.x, o.y);
@@ -1735,7 +1766,7 @@ function drawModal() {
       const rows = park.top || [], bw0 = Math.min(VW - 36, 330), bx0 = (VW - bw0) / 2, bh = 62 + rows.length * 19;
       ctx.fillStyle = '#fff'; ctx.fillRect(bx0, 56, bw0, bh); ctx.strokeRect(bx0, 56, bw0, bh); ctx.fillStyle = INK;
       ctx.textAlign = 'center'; ctx.font = '15px Georgia,serif'; ctx.fillText('Today\u2019s park', VW / 2, 78);
-      ctx.font = 'italic 12px Georgia,serif'; ctx.fillText(park.runs + (park.runs === 1 ? ' walk' : ' walks') + ' \u00b7 ' + park.kids + (park.kids === 1 ? ' child' : ' children') + ' down \u00b7 cleared at midnight', VW / 2, 96);
+      ctx.font = 'italic 12px Georgia,serif'; ctx.fillText(park.runs + (park.runs === 1 ? ' walk' : ' walks') + ' \u00b7 ' + park.kids + (park.kids === 1 ? ' child' : ' children') + ' down \u00b7 swept up every hour', VW / 2, 96);
       rows.forEach((r, i) => {
         const me = r.a === META.name[0] && r.b === META.name[1] && r.d === Math.floor(maxX / 20), y = 120 + i * 19;
         ctx.font = (me ? '' : 'italic ') + '13px Georgia,serif'; ctx.textAlign = 'left'; ctx.fillText((i + 1) + '. ' + nameOf(r.a, r.b) + (me ? '  \u2190 him' : ''), bx0 + 16, y);

@@ -31,7 +31,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
 <canvas id="c" aria-label="Curmudgeon, a game drawn in black ink. Left thumb walks, he swings on his own."></canvas>
 <script>
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const BUILD = 'build 2026-12-22 19:31';
+const BUILD = 'build 2026-12-22 19:34';
 const TOUCH = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
 const INK = '#111', LW = 1.1, TOP = -220, BOT = 140;
 let W, H, S, VW, VH, dpr;
@@ -1636,7 +1636,8 @@ function drawHud() {
   } else if (net && sharedRun) {
     let best = null, bd = 1e9; for (const id in others) { const o = others[id]; if (o.duo) continue; const dd = Math.abs((((o.x - p.x) % LAP) + LAP * 1.5) % LAP - LAP / 2); if (dd < bd) { bd = dd; best = o; } }
     if (best) { ctx.fillText(nameOf(best.a, best.b) + ' is in the park.', VW / 2, 86); hb('walk together', VW / 2, () => invite(best.id)); hudBtns[0].x = VW / 2 - 50; hudBtns[0].w = 100; ctx.fillStyle = '#fff'; ctx.fillRect(VW / 2 - 51, 93, 102, 26); ctx.fillStyle = INK; ctx.strokeRect(VW / 2 - 50, 94, 100, 24); ctx.fillText('walk together', VW / 2, 110); ty = 138; }
-  }
+    else { ctx.globalAlpha = 0.55; ctx.fillText('Nobody else is walking just now.', VW / 2, 86); ctx.globalAlpha = 1; ty = 108; }
+  } else if (sharedRun) { ctx.globalAlpha = 0.55; ctx.fillText('Not connected to other walkers.', VW / 2, 86); ctx.globalAlpha = 1; ty = 108; }
   if (toast) { ctx.textAlign = 'center'; ctx.font = 'italic 14px Georgia,serif'; ctx.globalAlpha = Math.min(1, toast.l / 0.4); ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.strokeText(toast.text, VW / 2, ty); ctx.fillText(toast.text, VW / 2, ty); ctx.globalAlpha = 1; ctx.strokeStyle = INK; }
   ctx.fillStyle = '#fff';
 

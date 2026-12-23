@@ -14,6 +14,8 @@ table{width:100%;border-collapse:collapse}
 td{vertical-align:top;padding:8px 6px;border-bottom:1px solid #ddd}
 td.k{width:30%;font-style:italic;font-size:14px}
 td.k small{display:block;color:#777;font-style:normal;font-size:11px;word-break:break-all}
+h3{font-weight:normal;font-size:18px;margin:26px 0 4px;display:flex;align-items:flex-end;gap:12px}
+h3 img{width:84px;height:auto;border:1px solid #111}
 textarea{width:100%;box-sizing:border-box;font:15px/1.4 Georgia,serif;border:1px solid #111;border-radius:0;padding:6px;resize:vertical;background:#fff;color:#111}
 textarea.changed{border-width:2px;background:#f6f6f6}
 button,a.b{font:italic 14px Georgia,serif;background:#fff;color:#111;border:1px solid #111;padding:8px 16px;cursor:pointer;text-decoration:none;display:inline-block}
@@ -26,7 +28,7 @@ button.small{font-size:12px;padding:2px 8px;margin-top:4px}
 <body>
 <main>
 <h1>Curmudgeon: the script</h1>
-<p class="note">Every line the children shout, everything the old people say, and all the flavour text. Change anything and save: the game picks it up the next time it is opened or refreshed.</p>
+<p class="note">Every line the children shout, everything the old people say, and all the flavour text. Change anything and save. Saves are kept, every one of them, and nothing here changes the game by itself: the saved script is read and built into the game at each new build.</p>
 <p class="note">A box with several lines is a list, one line each: add or remove lines freely. Leave words in {curly brackets} alone. Where a line reads "Name: what it does", keep the colon.</p>
 <p class="note">A shout with "lady", "she" or "her" in it is only shouted at the ladies. A shout with "he", "him", "his", "guy", "man", "grandpa" or "granddad" is only shouted at the men. Anything else is shouted at everyone.</p>
 <p class="note" id="lock"></p>
@@ -41,14 +43,14 @@ const m = /[#&]k=([\w-]+)/.exec(location.hash);
 if (m) { try { localStorage.setItem('curmudgeon.editkey', m[1]); } catch (e) {} history.replaceState(null, '', location.pathname); }
 let KEY = ''; try { KEY = localStorage.getItem('curmudgeon.editkey') || ''; } catch (e) {}
 const status = t => document.getElementById('status').textContent = t;
-document.getElementById('lock').textContent = KEY ? 'This browser has the editing key. Saving changes the game for everybody.' : 'Reading only: this browser has no editing key. Open the editing link once and it is remembered.';
+document.getElementById('lock').textContent = KEY ? 'This browser has the editing key, so it can save.' : 'Reading only: this browser has no editing key. Open the editing link once and it is remembered.';
 if (!KEY) document.getElementById('save').disabled = true;
 const WHO = { him: 'The man with the umbrella', normal: 'Ordinary children', feral: 'Feral children', horned: 'Horned children', rich: 'The rich kid', toddler: 'Toddlers', flying: 'The flying kind' };
-const PART = { name: 'name', meet: 'says, on meeting', gear: 'carries', does: 'what it does', up: 'improvements, in order', mod: 'on the button after the goths', modtext: 'what the goths do to it' };
+const PART = { trait: 'what they are like, in a line', says: 'things only they say, while walking', name: 'name', meet: 'says, on meeting', gear: 'carries', does: 'what it does', up: 'improvements, in order', mod: 'what the goths turn it into', modtext: 'what the goths do to it' };
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 function labelOf(k) {
   const a = k.split('.');
-  if (a[0] === 'g') return (WHO[a[1]] || cap(a[1])) + ': ' + (PART[a[2]] || a[2]);
+  if (a[0] === 'g') return PART[a[2]] || a[2];
   if (a[0] === 'shout') return WHO[a[1]] || a[1];
   return a.slice(1).join(' ') || a[0];
 }
@@ -57,11 +59,7 @@ function render(ovr) {
   const out = document.getElementById('out'); out.innerHTML = '';
   const titles = [], by = {};
   for (const [pre, title] of TXT_GROUPS) { if (!by[title]) { by[title] = []; titles.push(title); } for (const k in TXT) if (k.split('.')[0] === pre) by[title].push(k); }
-  for (const title of titles) {
-    if (!by[title].length) continue;
-    const h = document.createElement('h2'); h.textContent = title; out.appendChild(h);
-    const tb = document.createElement('table'); out.appendChild(tb);
-    for (const k of by[title]) {
+  const row = (tb, k) => {
       const def = TXT[k], isList = Array.isArray(def), cur = ovr[k] != null ? ovr[k] : def;
       const tr = tb.insertRow(), a = tr.insertCell(), b = tr.insertCell(); a.className = 'k';
       a.textContent = labelOf(k); const sm = document.createElement('small'); sm.textContent = k + (isList ? ' (list)' : ''); a.appendChild(sm);
@@ -71,7 +69,22 @@ function render(ovr) {
       b.appendChild(ta);
       const rb = document.createElement('button'); rb.className = 'small'; rb.textContent = 'put back the original'; rb.onclick = () => { ta.value = text(def); mark(); }; b.appendChild(rb);
       box[k] = { ta, isList, def, text };
+  };
+  for (const title of titles) {
+    if (!by[title].length) continue;
+    const h = document.createElement('h2'); h.textContent = title; out.appendChild(h);
+    if (by[title][0].startsWith('g.')) {
+      // one block per old person: their picture, then what they are like and what they say
+      const ids = []; for (const k of by[title]) { const id = k.split('.')[1]; if (!ids.includes(id)) ids.push(id); }
+      for (const id of ids) {
+        const h3 = document.createElement('h3'), im = document.createElement('img'); im.src = 'img/' + id + '.png'; im.alt = ''; h3.appendChild(im); h3.appendChild(document.createTextNode(WHO[id] || TXT['g.' + id + '.name'])); out.appendChild(h3);
+        const tb = document.createElement('table'); out.appendChild(tb);
+        for (const k of by[title]) if (k.split('.')[1] === id) row(tb, k);
+      }
+      continue;
     }
+    const tb = document.createElement('table'); out.appendChild(tb);
+    for (const k of by[title]) row(tb, k);
   }
 }
 function collect() {
@@ -85,7 +98,7 @@ function collect() {
 }
 document.getElementById('save').onclick = () => {
   status('Saving\u2026');
-  rpc('text_set', { p_key: KEY, p_data: collect() }).then(ok => status(ok ? 'Saved. Refresh the game to see it.' : 'Not saved: the editing key was not accepted.')).catch(() => status('Not saved: could not reach the park.'));
+  rpc('text_set', { p_key: KEY, p_data: collect() }).then(ok => status(ok ? 'Saved, and kept. It goes into the game at the next build.' : 'Not saved: the editing key was not accepted.')).catch(() => status('Not saved: could not reach the park.'));
 };
 render({}); status('Fetching what is saved\u2026');
 rpc('text_get').then(d => { render(d && typeof d === 'object' ? d : {}); status(''); }).catch(() => status('Could not fetch saved edits; showing the originals.'));

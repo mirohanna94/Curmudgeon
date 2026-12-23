@@ -1,5 +1,5 @@
 // Every line anybody says in Curmudgeon, and all the flavour text.
-// The game reads these as its defaults. The page at /script/ edits them; saved edits are loaded over the top.
+// The game reads these. The page at /script/ is where they get edited; saved edits are copied in here at each new build.
 // A list is one line per entry. Words in {curly brackets} are filled in by the game: leave them as they are.
 const TXT = {
   // ----- what the children shout -----
@@ -57,6 +57,8 @@ const TXT = {
   'tent.wait': 'nobody; walk on',
 
   // ----- the old people: who they are, what they carry, how it improves, and what the goths do to it -----
+  'g.him.trait': "Keeps score. Of everything.",
+  'g.him.says': ["\"That is forty-one. I am counting.\"", "\"I only came for the sun.\""],
   'g.him.name': 'the man with the umbrella',
   'g.him.meet': 'A man with an umbrella is looking at the pond as though it owes him money. He nods. That is the whole conversation.',
   'g.him.gear': 'umbrella',
@@ -65,6 +67,8 @@ const TXT = {
   'g.him.mod': "taser umbrella",
   'g.him.modtext': "She tapes something to the tip of the umbrella. \"Do not lick it.\" Every swat now carries on through the children standing nearest.",
 
+  'g.gerald.trait': "Has been everywhere and liked none of it.",
+  'g.gerald.says': ["\"I have seen better parks. I have seen worse. This is one of the two.\"", "\"Over the shoulder. Never look where they land.\""],
   'g.gerald.name': 'Gerald',
   'g.gerald.meet': 'Gerald has been standing here since Tuesday. "I hook them," he says, "and send them over my shoulder. I have stopped caring where they land."',
   'g.gerald.gear': 'cane',
@@ -73,6 +77,8 @@ const TXT = {
   'g.gerald.mod': "wallet chain",
   'g.gerald.modtext': "A wallet chain is fixed to the cane. \"It is from my good trousers,\" says the goth, and looks away. Gerald now hooks from a very long way off.",
 
+  'g.mabel.trait': "Sweet, and sorry about it, while flattening six children.",
+  'g.mabel.says': ["\"I do wish it didn't have to be like this.\"", "\"Sorry, dear.\"", "\"Oh, I am sorry. Was that your head?\""],
   'g.mabel.name': 'Mabel',
   'g.mabel.meet': 'Mabel does not look up. "Hip is finished. The frame is not. I bring it down hard. They never expect the floor."',
   'g.mabel.gear': 'walking frame',
@@ -81,6 +87,8 @@ const TXT = {
   'g.mabel.mod': "studs and an amp",
   'g.mabel.modtext': "The frame comes back with studs on it and a small amplifier in the basket. Mabel says it is too loud. Mabel is smiling. Every slam is much bigger.",
 
+  'g.walter.trait': "Still bitter about the bowls club.",
+  'g.walter.says': ["\"They said I was too aggressive. For bowls.\"", "\"Jack high.\""],
   'g.walter.name': 'Walter',
   'g.walter.meet': 'Walter was asked to leave the bowls club over this. "Aim low," he says. "Everything is low."',
   'g.walter.gear': 'lawn bowl',
@@ -89,6 +97,8 @@ const TXT = {
   'g.walter.mod': "eight balls",
   'g.walter.modtext': "They have painted his bowls black with a small white eight. Walter does not play pool. He now bowls three at a time.",
 
+  'g.agnes.trait': "Somebody's grandmother, and they should be afraid.",
+  'g.agnes.says': ["\"I raised five. None of them behaved like this twice.\"", "\"Come here and say that.\""],
   'g.agnes.name': 'Agnes',
   'g.agnes.meet': 'Agnes is wearing one slipper. "The other one comes back," she says. "They always come back."',
   'g.agnes.gear': 'slipper',
@@ -97,6 +107,8 @@ const TXT = {
   'g.agnes.mod': "platform boots",
   'g.agnes.modtext': "They give her platform boots with eleven buckles each. They still come back. Nothing they meet gets up.",
 
+  'g.norman.trait': "Cannot stop explaining.",
+  'g.norman.says': ["\"This pond is, technically, a reservoir.\"", "\"If I may.\"", "\"As I was saying.\""],
   'g.norman.name': 'Norman',
   'g.norman.meet': 'Norman taught geography for forty-one years and has not finished. "If I may," he says. He may not. He does anyway.',
   'g.norman.gear': 'lecture',
@@ -105,6 +117,8 @@ const TXT = {
   'g.norman.mod': "megaphone",
   'g.norman.modtext': "Somebody hands Norman a megaphone covered in stickers. This is the worst thing that has ever happened to the park. He can now be heard in every direction.",
 
+  'g.stan.trait': "Patient. Has waited thirty years for a bite.",
+  'g.stan.says': ["\"Wait for it.\"", "\"That one is a keeper.\""],
   'g.stan.name': 'Stan',
   'g.stan.meet': 'Stan has fished this pond for thirty years and caught nothing, because there is nothing in it. "Children, though," he says. "Children bite."',
   'g.stan.gear': 'fishing rod',
@@ -113,6 +127,8 @@ const TXT = {
   'g.stan.mod': "fishnet",
   'g.stan.modtext': "They tie fishnet to the line. \"It was a stocking,\" says one of them. Nobody asks whose. Stan now lands three at a time.",
 
+  'g.clive.trait': "Thinks this is still a round of golf.",
+  'g.clive.says': ["\"Fore.\"", "\"Playing through.\"", "\"That is a bogey at best.\""],
   'g.clive.name': 'Clive',
   'g.clive.meet': 'Clive is banned from four courses. "Never the green," he says. "I aim for the heads. It bounces better."',
   'g.clive.gear': 'golf club',
@@ -121,6 +137,8 @@ const TXT = {
   'g.clive.mod': "studded ball",
   'g.clive.modtext': "The ball comes back black, with studs. Clive addresses it for some time. It is not a legal ball. It does not stop at seven.",
 
+  'g.doris.trait': "Cheerful in a way that should worry people.",
+  'g.doris.says': ["\"I am making them all a little something.\"", "\"Hold still, dear. It is nearly your size.\""],
   'g.doris.name': 'Doris',
   'g.doris.meet': 'Doris is knitting something with too many arms. "It is for all of them," she says, and nods at the children.',
   'g.doris.gear': 'wool',
@@ -129,6 +147,8 @@ const TXT = {
   'g.doris.mod': "black wool",
   'g.doris.modtext': "They give her black wool. It is wiry and smells of bonfires. \"Lovely,\" says Doris, and means it. Whoever is in the middle of it does not get up.",
 
+  'g.edith.trait': "Prefers birds to people, and says so.",
+  'g.edith.says': ["\"The pigeons never answer back.\"", "\"I liked you better as an egg.\""],
   'g.edith.name': 'Edith',
   'g.edith.meet': 'Edith feeds the pigeons bread she has aged herself. "I hit one of them with the loaf," she says. "The birds do the rest."',
   'g.edith.gear': 'stale loaf',
@@ -137,6 +157,8 @@ const TXT = {
   'g.edith.mod': "ravens",
   'g.edith.modtext': "The goths know some ravens. Introductions are made. The ravens are bigger than pigeons, and quicker, and hold grudges.",
 
+  'g.reg.trait': "Speaks only on behalf of the dog.",
+  'g.reg.says': ["\"Clement does not care for that.\"", "\"He is friendly. That is a lie.\""],
   'g.reg.name': 'Reg',
   'g.reg.meet': 'Reg has a bulldog called Clement. Clement has opinions. "He goes where he likes," says Reg. "I just hold the lead."',
   'g.reg.gear': 'bulldog',

@@ -32,7 +32,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
 <script src="text.js"></script>
 <script>
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const BUILD = 'build 2026-12-22 22:34';
+const BUILD = 'build 2026-12-22 22:38';
 const TOUCH = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
 const INK = '#111', LW = 1.1, TOP = -220, BOT = 140;
 let W, H, S, VW, VH, dpr;
@@ -86,14 +86,13 @@ function rpc(fn, body) {
   return fetch(SB + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: SBK, Authorization: 'Bearer ' + SBK, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
     .then(r => r.ok ? r.json() : Promise.reject(r.status));
 }
-let OVR = {};
-try { OVR = JSON.parse(localStorage.getItem('curmudgeon.text') || '{}') || {}; } catch (e) {}
+const OVR = {};
+try { localStorage.removeItem('curmudgeon.text'); } catch (e) {}
 const T = k => { const v = OVR[k] != null ? OVR[k] : TXT[k]; return Array.isArray(v) ? v.join(' ') : String(v == null ? '' : v); };
 const TA = k => { const v = OVR[k]; return Array.isArray(v) && v.length ? v : typeof v === 'string' && v ? [v] : Array.isArray(TXT[k]) ? TXT[k] : [String(TXT[k] || '')]; };
 const pick = k => { const a = TA(k); return a[Math.floor(rand() * a.length)]; };
 const fmt = (s, o) => String(s).replace(/\{(\w+)\}/g, (m, k) => o && o[k] != null ? o[k] : m);
 const halves = s => { const i = s.indexOf(':'); return i < 0 ? [s, ''] : [s.slice(0, i).trim(), s.slice(i + 1).trim()]; };
-function loadText() { try { rpc('text_get').then(d => { if (d && typeof d === 'object' && !Array.isArray(d)) { OVR = d; try { localStorage.setItem('curmudgeon.text', JSON.stringify(d)); } catch (e) {} } }).catch(() => {}); } catch (e) {} }
 
 // ---------- the old people ----------
 // held: which drawing of a weapon is in the hand. hat: 0 trilby 1 flat cap 2 perm 3 headscarf 4 bobble hat 5 bald 6 bucket hat 7 visor
@@ -843,7 +842,7 @@ function tickShouts(dt) {
   // the old people have things to say as well, mostly not to each other
   if (G && (banterT -= dt) <= 0) {
     banterT = 7 + rand() * 8;
-    const m = G.m[Math.floor(rand() * G.m.length)], L = TA(G.hp < 40 && rand() < 0.6 ? 'banter.low' : 'banter');
+    const m = G.m[Math.floor(rand() * G.m.length)], own = TA('g.' + GZ[m.g].id + '.says').filter(Boolean), L = own.length && rand() < 0.5 ? own : TA(G.hp < 40 && rand() < 0.6 ? 'banter.low' : 'banter');
     let i = Math.floor(rand() * L.length); if (i === lastBanter) i = (i + 1) % L.length; lastBanter = i;
     if (!shouts.some(q => q.old)) shouts.push({ k: m, x: m.x, y: m.y, text: L[i], l: 3, old: true, z: 100 });
   }
@@ -2048,7 +2047,7 @@ function drawStand() {
   ctx.fillStyle = '#fff'; ctx.lineWidth = LW;
 }
 
-loadPark(); loadText();
+loadPark();
 let last = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;

@@ -178,6 +178,13 @@ const TXT = {
   // ----- cards and screens -----
   'title.sub': 'some old people, a park, some children',
   'pause': 'They stop for a moment.',
+  'book.title': 'The grudge book',
+  'book.skin': 'Thicker skin: the children wear them down more slowly',
+  'book.shoes': 'Sensible shoes: everybody walks a little faster',
+  'book.memory': 'A long memory: gear improves sooner',
+  'book.toffee': 'Sticky toffee: baby teeth come out more often',
+  'book.purse': 'Loose change: start each walk with five dollars more',
+  'book.friend': 'An old friend: somebody he has met before starts the walk with him',
   'stand.sub': "He keeps score. He always has.",
   'over.keeps': "He keeps the grudges and the yo-yos for next time.",
   'serene': "The park is full of perfectly ordinary children.",
@@ -198,6 +205,6 @@ const TXT_GROUPS = [
   ['shout', 'What the children shout'], ['banter', 'What the old people say while walking'], ['event', 'Things that happen'], ['closing', 'Things that happen'], ['mutter', 'At the hot dog cart, to himself'], ['memory', 'Benches (in order)'], ['part', 'Going home'],
   ['rest', 'Sending someone home'], ['join', 'Someone joins'], ['full', 'Gang is full'], ['stage', 'The children get worse'], ['level', 'Levelling up'],
   ['grudge', 'Grudges and yo-yos'], ['yoyo', 'Grudges and yo-yos'], ['vendor', 'The hot dog boy'], ['shop', 'The hot dog cart'], ['item', 'The hot dog cart'], ['litter', 'After the sweets'], ['tooth', 'Baby teeth'], ['goth', 'The goths'], ['tent', 'The goths'],
-  ['g', 'The old people'], ['title', 'Screens'], ['pause', 'Screens'], ['stand', 'Screens'], ['over', 'Screens'], ['serene', 'Screens'], ['coat', 'Screens'], ['sign', 'Signposts']
+  ['g', 'The old people'], ['book', 'The grudge book'], ['title', 'Screens'], ['pause', 'Screens'], ['stand', 'Screens'], ['over', 'Screens'], ['serene', 'Screens'], ['coat', 'Screens'], ['sign', 'Signposts']
 ];
 if (typeof module !== 'undefined') module.exports = { TXT, TXT_GROUPS };

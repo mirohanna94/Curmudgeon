@@ -32,7 +32,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
 <script src="text.js"></script>
 <script>
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const BUILD = 'build 2026-12-22 23:52';
+const BUILD = 'build 2026-12-22 23:58';
 const TOUCH = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
 const INK = '#111', LW = 1.1, TOP = -220, BOT = 140;
 let W, H, S, VW, VH, dpr;
@@ -103,12 +103,10 @@ const GZ = [
   { id: 'edith', w: 'bread', held: 8, hat: 9 }, { id: 'reg', w: 'dog', held: null, hat: 1 }
 ];
 const MAXLV = 3, GANG = 5, TOOTH = 10;
+// what grudges and yo-yos buy, kept between walks: things for the whole gang, whoever walks first
 const UPS = [
-  { id: 'reach', name: 'Longer shaft', does: 'reaches further', cur: 'g', max: 5 },
-  { id: 'width', name: 'Wider swing', does: 'covers more in front', cur: 'g', max: 5 },
-  { id: 'speed', name: 'Oiled wrist', does: 'swats more often', cur: 'g', max: 5 },
-  { id: 'tip', name: 'Brass tip', does: 'sends them further', cur: 'g', max: 3 },
-  { id: 'ribs', name: 'Stiffer ribs', does: 'bats away balls and balloons', cur: 't', max: 1 }
+  { id: 'skin', cur: 'g', max: 5 }, { id: 'shoes', cur: 'g', max: 4 }, { id: 'memory', cur: 'g', max: 4 },
+  { id: 'toffee', cur: 'g', max: 4 }, { id: 'purse', cur: 'g', max: 4 }, { id: 'friend', cur: 't', max: 1 }
 ];
 let META = { g: 0, t: 0, life: 0, up: {}, name: null, start: 0, met: [0], coat: 0 }, runG = 0, runT = 0, gMeter = 0, standFrom = 'title';
 try {
@@ -121,8 +119,13 @@ if (!META.met.includes(0)) META.met.push(0);
 if (!META.met.includes(META.start)) META.start = 0;
 function save() { try { localStorage.setItem('curmudgeon.v1', JSON.stringify(META)); } catch (e) {} }
 const applyUmbrella = () => {};
+{ // the umbrella stand is gone: give back what was spent there
+  let back = 0; for (const id of ['reach', 'width', 'speed', 'tip']) { const l = META.up[id] | 0; for (let i = 0; i < l; i++) back += 2 + i * 2; delete META.up[id]; }
+  if (META.up.ribs) { META.t += 3; delete META.up.ribs; back += 0.001; }
+  if (back) { META.g += Math.floor(back); save(); }
+}
 const lv = id => META.up[id] | 0;
-const upCost = u => u.cur === 't' ? 3 : 2 + lv(u.id) * 2;
+const upCost = u => u.cur === 't' ? 4 : 2 + lv(u.id) * 2;
 const grudgeNeed = () => Math.min(90, 12 + META.life * 3);
 function buyUp(u) {
   const c = upCost(u), k = u.cur;
@@ -420,6 +423,7 @@ function updateGuest(dt) {
   updateRags(dt); kids = kids.filter(k => !k.dead);
   tickCoins(dt);
   for (const q of puffs) q.l -= dt; puffs = puffs.filter(q => q.l > 0);
+  soak();
   if (pendLv > 0 && st === 'play') { pendLv--; openLevel(); }
   if (G.hp <= 0) goHome('');
 }
@@ -487,6 +491,7 @@ function deal() {
 
 // ---------- state ----------
 let G = null, G2 = null, p = null, startG = 0, pendLv = 0;
+let hpSoak = 100;
 let cam = { x: 0, y: 0, a: 0 }, camYaw = 0, Cx = 0, Cy = 0, cY = 1, sY = 0, PMX = 0;
 let flyers = [], rags = [], drops = [], hitStop = 0, shake = 0, clock = 0;
 let shouts = [], shoutT = 2, lastShout = -1, bolts = [], banterT = 6, lastBanter = -1;
@@ -504,19 +509,20 @@ const CLOSING = 900;
 const keys = {};
 
 function newMember(g, x, y) { return { g, x, y, fx: 1, fy: 0, walk: 0, mv: 0, cd: 0.4 + rand() * 0.6, sw: 0, ax: 1, ay: 0, slamT: 0, ring: 0, lv: 0, mod: false, hurt: 0, side: 1 }; }
-function newGang() { return { m: [], hp: 100, slow: 1, cn: 0, cdMul: 1, spd: 72, mag: 110, zcd: 0, item: null, rub: 0, ha: 0, coat: META.coat | 0, up: META.up, mine: true }; }
+function newGang() { return { m: [], hp: 100, slow: 1, cn: 0, cdMul: 1, spd: 72 + lv('shoes') * 3, mag: 110, zcd: 0, item: null, rub: 0, ha: 0, coat: META.coat | 0, up: META.up, mine: true }; }
 const allGangs = () => duo && duo.host && G2 ? [G, G2] : [G];
-const xpNeed = () => Math.round(6 + lvl * 6 + lvl * lvl * 0.8);
+const xpNeed = () => Math.round((6 + lvl * 6 + lvl * lvl * 0.8) * (1 - lv('memory') * 0.06));
 
 function reset() {
   endDuo(); overWhy = ''; overDuo = false; inviteIn = inviteOut = null; pendLv = 0;
   sharedRun = !!park; sent = false; startG = META.start | 0;
   deal(); runG = 0; runT = 0; gMeter = 0;
   G = newGang(); p = newMember(startG, START[0], START[1]); p.G = G; G.m.push(p);
-  cam = { x: p.x, y: p.y, a: 0 }; camYaw = 0;
+  cam = { x: p.x, y: p.y, a: 0 }; camYaw = 0; hpSoak = 100;
+  if (lv('friend')) { const pool = META.met.filter(g => g !== startG); if (pool.length) { const g = pool[Math.floor(Math.random() * pool.length)], m = newMember(g, p.x - 30, p.y + 24); m.G = G; G.m.push(m); const n = NPCS.find(q => q.kind === 'old' && q.g === g); if (n) n.met = true; } }
   kids = []; flyers = []; rags = []; drops = []; shouts = []; bolts = []; shoutT = 2; bodies = []; balls = []; coins = []; puffs = [];
   t = 0; spawnT = 2; xp = 0; lvl = 0; choice = null; stage = 0;
-  money = 0; ko = 0; benchN = 0; prices = { dog: 8, ferrule: 25, insoles: 30, magnet: 20, rub: 12, candy: 12, cake: 12 }; near = null; teeth = 0; spent = 0; bought = 0; eventT = 30; bigT = 10; keepT = 0; closed = false;
+  money = lv('purse') * 5; ko = 0; benchN = 0; prices = { dog: 8, ferrule: 25, insoles: 30, magnet: 20, rub: 12, candy: 12, cake: 12 }; near = null; teeth = 0; spent = 0; bought = 0; eventT = 30; bigT = 10; keepT = 0; closed = false;
   things = []; puddles = []; rile = 0; keeper = null; keeperT = 14; toast = null;
 }
 reset();
@@ -716,7 +722,7 @@ function tickKeeper(dt) {
   if (!keeper) {
     if ((keeperT -= dt) > 0) return;
     keeperT = 16 + rand() * 16;
-    const pool = bodies.filter(b => b.P && Math.hypot(b.x - p.x, b.y - p.y) > 70 && Math.hypot(b.x - p.x, b.y - p.y) < 420);
+    const pool = bodies.filter(b => b.P && Math.hypot(b.x, b.y) > POND + 60 && Math.hypot(b.x - p.x, b.y - p.y) > 70 && Math.hypot(b.x - p.x, b.y - p.y) < 420);
     if (!pool.length) return;
     const b = pool[Math.floor(rand() * pool.length)], a = Math.atan2(b.y - p.y, b.x - p.x) + (rand() - 0.5);
     keeper = { b, ex: Math.cos(a), ey: Math.sin(a), x: b.x + Math.cos(a) * 420, y: b.y + Math.sin(a) * 420, fx: 0, fy: 1, walk: 0, drag: false };
@@ -733,6 +739,7 @@ function tickKeeper(dt) {
     b.x += sx; b.y += sy; for (let i = 0; i < 33; i += 3) { b.P[i] += sx; b.P[i + 1] += sy; }
     if (Math.hypot(k.x - p.x, k.y - p.y) > 520) { bodies = bodies.filter(q => q !== b); keeper = null; }
   }
+  { const d = Math.hypot(k.x, k.y) || 1; if (d < POND + 18) { k.x = k.x / d * (POND + 18); k.y = k.y / d * (POND + 18); } }
   if (keeper && Math.hypot(k.x - p.x, k.y - p.y) > 1100) keeper = null;
 }
 function updateThings(dt) {
@@ -847,7 +854,7 @@ function knock(k, dx, dy, pw, flatFly, style) {
   if (k.type === 3) flyers.push({ kind: 'scoot', x: k.x, y: k.y, z: 6, vx: dx * sp * 0.7 + rand() * 60 - 30, vy: dy * sp * 0.7 + rand() * 60 - 30, vz: 200 + rand() * 100, rot: 0 });
   if (rand() < 0.3) flyers.push({ x: k.x, y: k.y, z: 10, vx: dx * sp * 0.5 + rand() * 80 - 40, vy: rand() * 80 - 40, vz: 260 + rand() * 120, rot: 0 });
   if (rand() < 0.3) drops.push({ x: k.x, y: k.y, z: 16, vx: dx * sp * 0.45 + rand() * 120 - 60, vy: dy * sp * 0.45 + rand() * 120 - 60, vz: 230 + rand() * 130 });
-  if (rand() < 0.16) coins.push({ x: k.x + dx * 30, y: k.y + dy * 30, tooth: true, v: 0 });
+  if (rand() < 0.16 + lv('toffee') * 0.03) coins.push({ x: k.x + dx * 30, y: k.y + dy * 30, tooth: true, v: 0 });
   puffs.push({ x: k.x, y: k.y, l: 0.18 });
   hitStop = 0.05; shake = 0.1;
 }
@@ -1170,9 +1177,11 @@ function update(dt) {
   tickCoins(dt);
   for (const f of puffs) f.l -= dt;
   puffs = puffs.filter(f => f.l > 0);
+  soak();
   if (pendLv > 0 && st === 'play') { pendLv--; openLevel(); }
   if (G.hp <= 0) goHome('');
 }
+function soak() { if (G.hp < hpSoak) G.hp += (hpSoak - G.hp) * lv('skin') * 0.07; hpSoak = G.hp; }
 
 // ---------- drawing ----------
 const bj = (a, b) => (hash(a * 12.9898 + b * 78.233 + Math.floor(clock * 8) * 37.719) - 0.5) * 0.55;
@@ -2372,7 +2381,7 @@ function drawModal() {
     ctx.fillText(ko + (ko === 1 ? ' child. ' : ' children. ') + Math.floor(t / 60) + ' min ' + Math.floor(t % 60) + ' s. Level ' + (lvl + 1) + '. ' + benchN + (benchN === 1 ? ' memory.' : ' memories.'), VW / 2, y + 8);
     ctx.fillText('Grudges +' + runG + ' (he holds ' + META.g + ').  Yo-yos +' + runT + ' (' + META.t + ').', VW / 2, y + 28);
     const by = y + 42, bw = (q.w - 50) / 2;
-    ctx.strokeRect(q.x + 20, by, bw, 34); ctx.fillText('umbrella stand', q.x + 20 + bw / 2, by + 21);
+    ctx.strokeRect(q.x + 20, by, bw, 34); ctx.fillText('the grudge book', q.x + 20 + bw / 2, by + 21);
     ctx.strokeRect(q.x + 30 + bw, by, bw, 34); ctx.fillText('walk again', q.x + 30 + bw * 1.5, by + 21);
     if (modalT > 0.8) btns.push({ x: q.x + 20, y: by, w: bw, h: 34, f: () => { standFrom = 'over'; st = 'stand'; } }, { x: q.x + 30 + bw, y: by, w: bw, h: 34, f: () => { reset(); st = 'play'; } });
     ctx.fillText(T('over.keeps'), VW / 2, by + 56);
@@ -2395,7 +2404,7 @@ function drawTitle() {
   B('walks first: ' + gname(sg), META.met.length > 1 ? ggear(sg) + ' \u00b7 tap to change' : ggear(sg) + ' \u00b7 meet others to unlock', x0, y, hw * 2 + 8, 38, () => { const m = META.met.slice().sort((a, b) => a - b); META.start = m[(m.indexOf(sg) + 1) % m.length]; save(); });
   y += 44;
   B(TA('coat')[META.coat] || 'coats', 'what the gang wears', x0, y, hw, 38, () => { META.coat = (META.coat + 1) % 4; save(); });
-  B('umbrella stand', META.g + ' grudges \u00b7 ' + META.t + ' yo-yos', x1, y, hw, 38, () => { standFrom = 'title'; st = 'stand'; });
+  B('the grudge book', META.g + ' grudges \u00b7 ' + META.t + ' yo-yos', x1, y, hw, 38, () => { standFrom = 'title'; st = 'stand'; });
   y += 44;
   B('refresh', '', x0, y, hw, 30, () => { try { location.replace(location.pathname + '?r=' + Date.now()); } catch (e) { location.reload(); } });
   B('the script', '', x1, y, hw, 30, () => { try { location.href = 'script/'; } catch (e) {} });
@@ -2412,26 +2421,25 @@ function drawTitle() {
 function drawStand() {
   btns = [];
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, VW, VH);
-  const w = Math.min(VW - 36, 330), x = (VW - w) / 2; let y = Math.max(40, VH / 2 - 290);
+  const w = Math.min(VW - 36, 330), x = (VW - w) / 2; let y = Math.max(20, VH / 2 - 300);
   ctx.fillStyle = INK; ctx.strokeStyle = INK; ctx.textAlign = 'center';
-  ctx.font = '22px Georgia,serif'; ctx.fillText('The umbrella stand', VW / 2, y + 20);
-  ctx.font = 'italic 13px Georgia,serif'; ctx.fillText('He keeps score. He has always kept score.', VW / 2, y + 44);
-  ctx.save(); ctx.translate(VW / 2 - 62, y + 78); ctx.scale(2.6, 2.6); ctx.fillStyle = '#fff'; drawWeapon(0, 44 + lv('reach') * 2, LW / 2.6 * 1.3, LW / 2.6 * 0.8, false); ctx.restore();
-  ctx.fillStyle = INK; ctx.font = '14px Georgia,serif';
-  ctx.fillText(META.g + ' grudges   \u00b7   ' + META.t + ' confiscated yo-yos', VW / 2, y + 122);
-  y += 140;
+  ctx.font = '22px Georgia,serif'; ctx.fillText(T('book.title'), VW / 2, y + 20);
+  ctx.font = 'italic 13px Georgia,serif'; ctx.fillText(T('stand.sub'), VW / 2, y + 44);
+  ctx.font = '14px Georgia,serif';
+  ctx.fillText(META.g + ' grudges   \u00b7   ' + META.t + ' confiscated yo-yos', VW / 2, y + 72);
+  y += 90;
   for (const u of UPS) {
-    const l = lv(u.id), full = l >= u.max, c = upCost(u), ok = !full && META[u.cur] >= c;
+    const l = lv(u.id), full = l >= u.max, c = upCost(u), ok = !full && META[u.cur] >= c, [nm, does] = halves(T('book.' + u.id));
     ctx.lineWidth = 0.8; ctx.setLineDash(ok ? [] : [3, 4]); ctx.strokeRect(x, y, w, 50); ctx.setLineDash([]);
     ctx.globalAlpha = ok || full ? 1 : 0.5; ctx.textAlign = 'left';
-    ctx.font = '15px Georgia,serif'; ctx.fillText(u.name, x + 12, y + 20);
-    ctx.font = 'italic 12px Georgia,serif'; ctx.fillText(u.does, x + 12, y + 38);
+    ctx.font = '15px Georgia,serif'; ctx.fillText(nm, x + 12, y + 20);
+    ctx.font = 'italic 12px Georgia,serif'; ctx.fillText(does, x + 12, y + 38);
     for (let i = 0; i < u.max; i++) { ctx.beginPath(); ctx.arc(x + w - 100 + i * 9, y + 16, 3, 0, 6.3); if (i < l) ctx.fill(); else ctx.stroke(); }
     ctx.textAlign = 'right'; ctx.font = '13px Georgia,serif';
     ctx.fillText(full ? 'done' : c + (u.cur === 't' ? (c === 1 ? ' yo-yo' : ' yo-yos') : (c === 1 ? ' grudge' : ' grudges')), x + w - 12, y + 38);
     ctx.globalAlpha = 1;
     btns.push({ x, y, w, h: 50, f: () => buyUp(u) });
-    y += 58;
+    y += 56;
   }
   ctx.textAlign = 'center'; ctx.font = 'italic 12px Georgia,serif';
   ctx.fillText('One grudge per ' + grudgeNeed() + ' children. It takes more each time.', VW / 2, y + 12);

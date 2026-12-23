@@ -22,7 +22,8 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
 <canvas id="c" aria-label="Curmudgeon, a game drawn in black ink. Left thumb walks, he swings on his own."></canvas>
 <script>
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const BUILD = 'build 2026-12-22 16:36';
+const BUILD = 'build 2026-12-22 19:31';
+const TOUCH = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
 const INK = '#111', LW = 1.1, TOP = -220, BOT = 140;
 let W, H, S, VW, VH, dpr;
 
@@ -30,7 +31,8 @@ function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 3);
   W = window.innerWidth; H = window.innerHeight;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-  S = Math.min(W, H) / 400; VW = W / S; VH = H / S;
+  // sized so there are always at least 400 units across and 640 down, on a phone or in a laptop window
+  S = Math.min(W / 400, H / 640); VW = W / S; VH = H / S;
 }
 window.addEventListener('resize', resize); resize();
 
@@ -1635,8 +1637,11 @@ function drawHud() {
     let dx = joy.x - joy.ox, dy = joy.y - joy.oy; const d = Math.hypot(dx, dy);
     if (d > 34) { dx *= 34 / d; dy *= 34 / d; }
     ctx.beginPath(); ctx.arc(joy.ox + dx, joy.oy + dy, 13, 0, 6.3); ctx.fill(); ctx.stroke();
-  } else {
+  } else if (TOUCH) {
     ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(72, VH - 84, 34, 0, 6.3); ctx.stroke(); ctx.setLineDash([]);
+  } else {
+    ctx.fillStyle = INK; ctx.globalAlpha = 0.55; ctx.textAlign = 'left'; ctx.font = 'italic 12px Georgia,serif';
+    ctx.fillText('arrows or WASD walk \u00b7 space is his button \u00b7 P pauses', 16, VH - 18); ctx.globalAlpha = 1; ctx.fillStyle = '#fff';
   }
   const live = near || p.pu;
   if (!live) ctx.setLineDash([3, 5]);
@@ -1750,8 +1755,8 @@ function drawTitle() {
   ctx.font = '30px Georgia,serif'; ctx.fillText('Curmudgeon', VW / 2, VH / 2 - 110);
   ctx.font = 'italic 14px Georgia,serif';
   ctx.fillText('an old man, a park, some children', VW / 2, VH / 2 - 86);
-  ctx.fillText('left thumb walks \u00b7 he swings on his own', VW / 2, VH / 2 + 64);
-  ctx.fillText('tap to begin', VW / 2, VH / 2 + 88);
+  ctx.fillText(TOUCH ? 'left thumb walks \u00b7 he swings on his own' : 'arrow keys or WASD walk \u00b7 he swings on his own', VW / 2, VH / 2 + 64);
+  ctx.fillText(TOUCH ? 'tap to begin' : 'press space or click to begin', VW / 2, VH / 2 + 88);
   const bw = 190, bx = VW / 2 - bw / 2, by = VH / 2 + 116;
   ctx.strokeStyle = INK; ctx.lineWidth = 0.8; ctx.strokeRect(bx, by, bw, 38);
   ctx.fillText('umbrella stand', VW / 2, by + 17);

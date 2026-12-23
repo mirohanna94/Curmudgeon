@@ -3,7 +3,7 @@
 // A list is one line per entry. Words in {curly brackets} are filled in by the game: leave them as they are.
 const TXT = {
   // ----- what the children shout -----
-  'shout.normal': ['Bludgeon that curmudgeon!', 'Get that old man!!', 'He smells like menthols!!!', 'My grandma hits harder than you!', 'Nice hat, grandpa!', 'Go back to the museum!', 'We\'re gonna get you!', 'Old geezer balls!', 'Get that granddad!', 'It\'s past your bedtime, geezer!!!', 'He\'s freaking ancient!', 'Is that Methuselah?', 'Ew, he\'s so gross!', 'I\'ve never seen anything like him!'],
+  'shout.normal': ['Bludgeon that curmudgeon!', 'Get that old man!!', 'He smells like menthols!!!', 'My grandma hits harder than you!', 'Nice hat, grandpa!', 'Go back to the museum!', 'We\'re gonna get you!', 'Old geezer balls!', 'Get that granddad!', 'It\'s past your bedtime, geezer!!!', 'He\'s freaking ancient!', 'Is that Methuselah?', 'Ew, he\'s so gross!', 'I\'ve never seen anything like him!', 'Is he even allowed to be here?', 'I hope I never get that old!', 'Go back to your pyramid!', 'This guy\'s older than George Washington\'s dad!', 'This lady\'s 600 years old!', 'Ew, what is he wearing?'],
   'shout.feral': ['RAAAGH!', 'I feel RAAAAGE', 'Bite his ankles!', 'I have not eaten since recess!', 'He looks slow!', 'Mine! The hat is mine!'],
   'shout.horned': ['I will taste his elder blood.', 'Old bones break brittle.', 'We were never children.', 'Your pension is ours.', 'The park remembers you, old man.', 'Sit down. Forever.', 'We know about the ducks.'],
   'shout.rich': ['My daddy owns this park!', 'Do you know who my dad is?', 'You will hear from our lawyers!', 'That coat is polyester!', 'I have a trust fund and a grudge!'],

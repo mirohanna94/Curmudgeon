@@ -32,7 +32,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
 <script src="text.js"></script>
 <script>
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const BUILD = 'build 2026-12-23 17:18';
+const BUILD = 'build 2026-12-23 18:34';
 const TOUCH = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
 const INK = '#111', LW = 1.1, TOP = -220, BOT = 140;
 let W, H, S, VW, VH, dpr;
@@ -106,7 +106,7 @@ const MAXLV = 6, GOTHLV = 3, GANG = 5, TOOTH = 10;
 // what grudges buy, kept between walks: things for the whole gang, whoever walks first
 const UPS = [
   { id: 'skin', cur: 'g', max: 5 }, { id: 'shoes', cur: 'g', max: 4 }, { id: 'memory', cur: 'g', max: 4 },
-  { id: 'toffee', cur: 'g', max: 4 }, { id: 'purse', cur: 'g', max: 4 }, { id: 'friend', cur: 'g', max: 1, cost: 8 }
+  { id: 'toffee', cur: 'g', max: 4 }, { id: 'purse', cur: 'g', max: 4 }, { id: 'friend', cur: 'g', max: 1, cost: 25 }
 ];
 let META = { g: 0, t: 0, life: 0, up: {}, name: null, start: 0, met: [0], coat: 0 }, runG = 0, gMeter = 0, standFrom = 'title';
 try {
@@ -125,9 +125,10 @@ const applyUmbrella = () => {};
   if (back) { META.g += Math.floor(back); save(); }
 }
 const lv = id => META.up[id] | 0;
-const upCost = u => u.cost || 2 + lv(u.id) * 2;
+const upCost = u => u.cost || [3, 6, 11, 18, 28][lv(u.id)] || 28;
 if (META.t) { META.g += META.t * 2; META.t = 0; save(); }
-const grudgeNeed = () => Math.min(90, 12 + META.life * 3);
+// half as many children again for each one in the same walk, so a long walk is worth a handful and not a hundred
+const grudgeNeed = () => Math.round(60 * Math.pow(1.5, runG) / 5) * 5;
 function buyUp(u) {
   const c = upCost(u), k = u.cur;
   if (lv(u.id) >= u.max || META[k] < c) return;
@@ -2730,7 +2731,7 @@ function drawStand() {
     y += 56;
   }
   ctx.textAlign = 'center'; ctx.font = 'italic 12px Georgia,serif';
-  ctx.fillText('One grudge per ' + grudgeNeed() + ' children. It takes more each time.', VW / 2, y + 12);
+  ctx.fillText('60 children for the first of a walk, then more each time.', VW / 2, y + 12);
   ctx.fillText('Kept in this browser.', VW / 2, y + 30);
   ctx.font = 'italic 14px Georgia,serif'; ctx.lineWidth = 0.8; ctx.strokeRect(VW / 2 - 70, y + 44, 140, 36); ctx.fillText('back', VW / 2, y + 67);
   btns.push({ x: VW / 2 - 70, y: y + 44, w: 140, h: 36, f: () => { st = standFrom; } });

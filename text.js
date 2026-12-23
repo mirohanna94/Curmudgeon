@@ -200,7 +200,7 @@ const TXT = {
   'book.memory': 'A long memory: gear improves sooner',
   'book.toffee': 'Sticky toffee: baby teeth come out more often',
   'book.purse': 'Loose change: start each walk with five dollars more',
-  'book.friend': 'An old friend: somebody he has met before starts the walk with him',
+  'book.friend': 'An old friend: somebody he knows starts out with him',
   'stand.sub': "He keeps score. He always has.",
   'over.keeps': "He keeps the grudges for next time.",
   'serene': "The park is full of perfectly ordinary children.",

@@ -10,6 +10,14 @@ const TXT = {
   'shout.toddler': ['UP! UP!', 'MINE!', 'No nap!', 'Again!', 'Why?'],
   'shout.flying': ['I can see your bald spot!', 'You look even older from up here!', 'CAW.', 'The sky hates you too!'],
 
+  'shout.parent': ['How dare you swat my boy?', 'My child is an angel!', 'I want to speak to whoever runs this park!', 'He was only playing!', 'Do you know what those braces cost?'],
+  'shout.keeper': ['Park is closed.', 'Out. All of you.', 'I have a home to go to.'],
+  'event.wall': 'They are holding hands. All of them. In a line.',
+  'event.ring': 'Duck, duck, goose. He is the goose.',
+  'event.pack': 'A birthday party lets out.',
+  'event.parent': 'Somebody\'s parent has seen what happened.',
+  'closing': 'A bell rings. The park is closing, and the groundskeepers want everybody out.',
+
   // ----- what the old people say -----
   'banter': ['"Let\'s just go to an IHOP."', '"Does anybody know a good pharmacist?"', '"Ow. My hip."', '"It was never this loud in my day."', '"A kid stole a hat just like that off me once."', '"Is it Tuesday?"', '"Somebody should write to the council."', '"I think I left the kettle on."', '"Slow down, my knees are shot."', '"Parks used to be for sitting."', '"Who\'s raising these kids?"', '"My son never calls me anymore."'],
   'banter.low': ["\"I can't do this much longer.\"", "\"Ow. My other hip.\"", "\"That's it, I'm writing a letter.\"", "\"Is there an IHOP near here?\"", "\"I should've stayed in.\""],
@@ -27,8 +35,8 @@ const TXT = {
   'stage.2': "He's fairly sure that one has horns.",
   'stage.3': "Something is flying. Children didn't use to fly.",
   'level': "All that bonking has taught them something. Whose gear gets better?",
-  'level.max': 'A sit down',
-  'level.max.does': 'nothing left to improve; a little patience back',
+  'level.tea': "A cup of tea and a biscuit",
+  'level.tea.does': "no upgrade; some patience back",
   'grudge': 'He adds one to the list. Grudges: {n}.',
   'yoyo': 'He confiscates a yo-yo. He has {n}.',
 
@@ -187,7 +195,7 @@ const TXT = {
 };
 // headings for the script page
 const TXT_GROUPS = [
-  ['shout', 'What the children shout'], ['banter', 'What the old people say while walking'], ['mutter', 'At the hot dog cart, to himself'], ['memory', 'Benches (in order)'], ['part', 'Going home'],
+  ['shout', 'What the children shout'], ['banter', 'What the old people say while walking'], ['event', 'Things that happen'], ['closing', 'Things that happen'], ['mutter', 'At the hot dog cart, to himself'], ['memory', 'Benches (in order)'], ['part', 'Going home'],
   ['rest', 'Sending someone home'], ['join', 'Someone joins'], ['full', 'Gang is full'], ['stage', 'The children get worse'], ['level', 'Levelling up'],
   ['grudge', 'Grudges and yo-yos'], ['yoyo', 'Grudges and yo-yos'], ['vendor', 'The hot dog boy'], ['shop', 'The hot dog cart'], ['item', 'The hot dog cart'], ['litter', 'After the sweets'], ['tooth', 'Baby teeth'], ['goth', 'The goths'], ['tent', 'The goths'],
   ['g', 'The old people'], ['title', 'Screens'], ['pause', 'Screens'], ['stand', 'Screens'], ['over', 'Screens'], ['serene', 'Screens'], ['coat', 'Screens'], ['sign', 'Signposts']

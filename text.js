@@ -50,9 +50,9 @@ const TXT = {
   'tooth': "A baby tooth. It was coming out anyway. He pockets it.",
 
   // ----- the goths -----
-  'goth.intro': "A teenager in black is sitting on the grass, hating the park. \"We hate them too,\" she says. \"Bring us ten of their baby teeth, and bring your best gear. We'll make it worse.\"",
-  'tent.text': "There are black tents with black bunting. \"Ten teeth,\" says a voice from inside. \"And only one of you comes in.\"",
-  'tent.ask': "They have {n} baby teeth. The goths only work on gear that's already as good as it gets.",
+  'goth.intro': "A teenager in black is sitting on the grass, hating the park. \"We hate them too,\" she says. \"Bring us their baby teeth and whatever you're carrying. We'll make it worse.\"",
+  'tent.text': "There are black tents with black bunting. \"Teeth,\" says a voice from inside. \"And only one of you comes in.\"",
+  'tent.ask': "They have {n} baby teeth. The goths want {cost} this time, and they want more each time.",
   'tent.none': "The tents again. The goths have done all they can for this lot.",
   'tent.wait': 'nobody; walk on',
 
@@ -152,8 +152,8 @@ const TXT = {
   'g.edith.name': 'Edith',
   'g.edith.meet': "Edith feeds the pigeons bread she's been saving for weeks. \"I hit one of them with the loaf,\" she says. \"The birds do the rest.\"",
   'g.edith.gear': 'stale loaf',
-  'g.edith.does': 'One stunned child, then pigeons.',
-  'g.edith.up': ["More pigeons: a wider flock", "Seeded: the flock stays longer", "Day-old baguette: more often"],
+  'g.edith.does': "Stuns a child with a loaf, and the pigeons come down for the bread.",
+  'g.edith.up': ["A second loaf: two loaves a toss, so two flocks", "Seeded: the flocks stay longer", "A third loaf: three loaves a toss"],
   'g.edith.mod': "ravens",
   'g.edith.modtext': "The goths know some ravens, and introduce them. The ravens are bigger and quicker than the pigeons.",
 

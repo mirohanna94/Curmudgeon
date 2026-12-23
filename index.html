@@ -32,7 +32,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
 <script src="text.js"></script>
 <script>
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const BUILD = 'build 2026-12-22 22:47';
+const BUILD = 'build 2026-12-22 22:54';
 const TOUCH = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
 const INK = '#111', LW = 1.1, TOP = -220, BOT = 140;
 let W, H, S, VW, VH, dpr;
@@ -145,7 +145,7 @@ function GEAR(m, gang) {
     case 'rod': return { range: 240 + a(1) * 90, cd: 1.8 - a(2) * 0.5, shake: a(3), n: 1 + g * 2 };
     case 'golf': return { n: 3 + a(1) * 2 + a(3) * 2 + g * 6, cd: 1.5 - a(2) * 0.4, range: 260, hard: g };
     case 'yarn': return { r: (46 + a(1) * 18) * (g ? 1.6 : 1), dur: 3 + a(2) * 1.5, cd: 2.6 - a(3) * 0.7, range: 240, black: g };
-    case 'bread': return { stun: 3.2, r: 70 + a(1) * 30 + g * 40, l: 3.4 + a(2) * 2, cd: 3.2 - a(3) * 0.8, range: 280, fast: g };
+    case 'bread': return { stun: 3.2, r: 70 + g * 40, l: 3.4 + a(2) * 2, cd: 3.2, n: 1 + a(1) + a(3), range: 280, fast: g };
     default: return { range: 200 + a(1) * 90, fast: a(2) + g, l: 3 + a(3) * 2 + g * 3, cd: 5.5 - g * 1.5 };
   }
 }
@@ -354,7 +354,7 @@ const RH = 1 / 120;
 let st = 'title', kids, bodies, balls, coins, puffs, t, spawnT;
 let things = [], toast = null, mutter = '', puddles = [], rile = 0, keeper = null, keeperT = 14;
 let money, ko, benchN, prices, near, modalText, modalT = 0, btns = [], xp, lvl, choice = null, shopV = null, overLine = '', overWhy = '', stage = 0;
-let joy = null, teeth = 0, spent = 0;
+let joy = null, teeth = 0, spent = 0, bought = 0;
 const keys = {};
 
 function newMember(g, x, y) { return { g, x, y, fx: 1, fy: 0, walk: 0, mv: 0, cd: 0.4 + rand() * 0.6, sw: 0, ax: 1, ay: 0, slamT: 0, ring: 0, lv: 0, mod: false, hurt: 0, side: 1 }; }
@@ -370,7 +370,7 @@ function reset() {
   cam = { x: p.x, y: p.y, a: 0 }; camYaw = 0;
   kids = []; flyers = []; rags = []; drops = []; shouts = []; bolts = []; shoutT = 2; bodies = []; balls = []; coins = []; puffs = [];
   t = 0; spawnT = 2; xp = 0; lvl = 0; choice = null; stage = 0;
-  money = 0; ko = 0; benchN = 0; prices = { dog: 8, ferrule: 25, insoles: 30, magnet: 20, rub: 12, candy: 12, cake: 12 }; near = null; teeth = 0; spent = 0;
+  money = 0; ko = 0; benchN = 0; prices = { dog: 8, ferrule: 25, insoles: 30, magnet: 20, rub: 12, candy: 12, cake: 12 }; near = null; teeth = 0; spent = 0; bought = 0;
   things = []; puddles = []; rile = 0; keeper = null; keeperT = 14; toast = null;
 }
 reset();
@@ -467,9 +467,14 @@ function fire(m, gang, dry) {
   }
   else if (w === 'yarn') things.push({ t: 'yarn', x: m.x + ax * 14, y: m.y + ay * 14, vx: ax * 270, vy: ay * 270, l: 0.85, r: s.r, dur: s.dur, black: s.black });
   else if (w === 'bread') {
-    const k = lead ? coneOf(m, ax, ay, s.range, 0.8) : nearKid(m.x, m.y, s.range);
-    if (!k) { m.cd = 0.3; m.sw = 0; return; }
-    things.push({ t: 'loaf', sx: m.x, sy: m.y, tx: k.x, ty: k.y, k, a: 0, x: m.x, y: m.y, st: s.stun, br: s.r, bl: s.l, fast: s.fast });
+    // one loaf per child, each to a different one: more bread means more flocks
+    const got = new Set();
+    for (let i = 0; i < s.n; i++) {
+      const k = i || !lead ? nearKid(got.size ? [...got][0].x : m.x, got.size ? [...got][0].y : m.y, i ? 150 : s.range, got) : coneOf(m, ax, ay, s.range, 0.8);
+      if (!k) break; got.add(k);
+      things.push({ t: 'loaf', sx: m.x, sy: m.y, tx: k.x, ty: k.y, k, a: -i * 0.12, x: m.x, y: m.y, st: s.stun, br: s.r, bl: s.l, fast: s.fast });
+    }
+    if (!got.size) { m.cd = 0.3; m.sw = 0; return; }
   }
   else {
     const k = nearKid(m.x + ax * s.range * 0.5, m.y + ay * s.range * 0.5, s.range * 0.6);
@@ -730,15 +735,15 @@ function openLevel() {
   openChoice(T('level'), opts, null);
 }
 // the goths: ten baby teeth, and only for gear that is already as good as bonking can make it
+const gothCost = () => TOOTH + bought * 5;
 function openTent(n) {
   const text = n.kind === 'goth' && !n.said ? T('goth.intro') : T('tent.text'); n.said = true;
   const opts = G.m.map(m => {
-    const id = GZ[m.g].id, label = gname(m.g, G) + ' \u00b7 ' + T('g.' + id + '.mod'), ready = m.lv >= MAXLV;
+    const id = GZ[m.g].id, label = gname(m.g, G) + ' \u00b7 ' + T('g.' + id + '.mod'), cost = gothCost();
     if (m.mod) return { label, sub: 'done; it is theirs for good', off: true };
-    return { label, sub: !ready ? 'the ' + ggear(m.g) + ' is not at its best yet (' + m.lv + ' of ' + MAXLV + ')' : TOOTH + ' teeth', off: !ready || teeth < TOOTH,
-      f: () => { teeth -= TOOTH; spent += TOOTH; m.mod = true; talk(T('g.' + id + '.modtext')); } };
+    return { label, sub: cost + ' teeth', off: teeth < cost, f: () => { teeth -= cost; spent += cost; bought++; m.mod = true; talk(T('g.' + id + '.modtext')); } };
   });
-  openChoice(text + '\n\n' + fmt(T('tent.ask'), { n: teeth }), opts, T('tent.wait'));
+  openChoice(text + '\n\n' + fmt(T('tent.ask'), { n: teeth, cost: gothCost() }), opts, T('tent.wait'));
 }
 function recruit(n) {
   const id = GZ[n.g].id, meet = T('g.' + id + '.meet'), name = gname(n.g), into = () => {
@@ -2005,7 +2010,7 @@ function drawWorld() {
   if (st === 'play') {
     const o = nearest(NPCS, n => !n.met && n.kind === 'old'); if (o) mark(o.x, o.y, T('sign.old'));
     const g = nearest(NPCS, n => !n.said && n.kind === 'goth'), tn = nearest(NPCS, n => n.kind === 'tents' || n.kind === 'goth');
-    if (g) mark(g.x, g.y, T('sign.goth')); else if (tn && teeth >= TOOTH && G.m.some(m => m.lv >= MAXLV && !m.mod)) mark(tn.x, tn.y, T('sign.tents'));
+    if (g) mark(g.x, g.y, T('sign.goth')); else if (tn && teeth >= gothCost() && G.m.some(m => !m.mod)) mark(tn.x, tn.y, T('sign.tents'));
     const v = nearest(VEND, q => !q.down); if (v) mark(v.x, v.y, T('sign.vendor'));
     const b = nearest(BEN, q => !q.used); if (b && G.hp < 70) mark(b.x, b.y, T('sign.bench'));
     if (Math.hypot(p.x, p.y) > 1200) mark(0, 0, T('sign.pond'));

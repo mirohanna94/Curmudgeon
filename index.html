@@ -32,7 +32,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
 <script src="text.js"></script>
 <script>
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const BUILD = 'build 2026-12-22 22:32';
+const BUILD = 'build 2026-12-22 22:34';
 const TOUCH = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
 const INK = '#111', LW = 1.1, TOP = -220, BOT = 140;
 let W, H, S, VW, VH, dpr;
@@ -345,7 +345,7 @@ function deal() {
 let G = null, G2 = null, p = null, startG = 0, pendLv = 0;
 let cam = { x: 0, y: 0, a: 0 }, camYaw = 0, Cx = 0, Cy = 0, cY = 1, sY = 0, PMX = 0;
 let flyers = [], rags = [], drops = [], hitStop = 0, shake = 0, clock = 0;
-let shouts = [], shoutT = 2, lastShout = -1, bolts = [];
+let shouts = [], shoutT = 2, lastShout = -1, bolts = [], banterT = 6, lastBanter = -1;
 const RED = '#111', MS = 0.72, VL = [44, 56, 38, 9, 24, 70, 46, 15, 12];
 // ragdoll: 0 head 1 chest 2 hip 3-4 left arm 5-6 right arm 7-8 left leg 9-10 right leg; each point is [side, depth, height]
 const RP = [[0,0,22],[0,0,16],[0,0,8],[-3,0,12],[-5,0,9],[3,0,12],[5,0,9],[-2,0,4],[-2,0,0],[2,0,4],[2,0,0]];
@@ -826,15 +826,26 @@ function moveGang(dt) {
   }
   cam.x += (L.x - cam.x) * Math.min(1, dt * 8); cam.y += (L.y - cam.y) * Math.min(1, dt * 8);
 }
+const LADIES = ['mabel', 'agnes', 'doris', 'edith'], LADYLY = /\b(lady|she|her|hers|granny|grandma'?s? is|woman)\b/i, MANLY = /\b(he|he's|him|his|guy|man|grandpa|granddad|geezer balls)\b/i;
 function tickShouts(dt) {
   shoutT -= dt;
   if (shoutT <= 0) {
     const c = kids.filter(k => Math.hypot(k.x - p.x, k.y - p.y) < 340 && dep(k.x, k.y) > 140);
     if (c.length) {
       const k = c[Math.floor(rand() * c.length)], L = TA(k.type === 7 ? 'shout.flying' : k.type === 6 ? 'shout.rich' : k.type === 5 ? 'shout.toddler' : k.tier === 2 ? 'shout.horned' : k.tier === 1 ? 'shout.feral' : 'shout.normal');
-      let i = Math.floor(rand() * L.length); if (i === lastShout) i = (i + 1) % L.length; lastShout = i;
-      shouts.push({ k, x: k.x, y: k.y, text: L[i], l: 2 }); shoutT = 2.4 + rand() * 2.6;
+      // lines about a lady are only shouted at the ladies, and lines about a man only at the men
+      let who = G.m[0], bd = 1e9; for (const g of allGangs()) for (const m of g.m) { const d = Math.hypot(m.x - k.x, m.y - k.y); if (d < bd) { bd = d; who = m; } }
+      const lady = LADIES.includes(GZ[who.g].id), ok = L.filter(q => lady ? !MANLY.test(q) : !LADYLY.test(q)), L2 = ok.length ? ok : L;
+      let i = Math.floor(rand() * L2.length); if (L2[i] === lastShout) i = (i + 1) % L2.length; lastShout = L2[i];
+      shouts.push({ k, x: k.x, y: k.y, text: L2[i], l: 2 }); shoutT = 2.4 + rand() * 2.6;
     } else shoutT = 0.5;
+  }
+  // the old people have things to say as well, mostly not to each other
+  if (G && (banterT -= dt) <= 0) {
+    banterT = 7 + rand() * 8;
+    const m = G.m[Math.floor(rand() * G.m.length)], L = TA(G.hp < 40 && rand() < 0.6 ? 'banter.low' : 'banter');
+    let i = Math.floor(rand() * L.length); if (i === lastBanter) i = (i + 1) % L.length; lastBanter = i;
+    if (!shouts.some(q => q.old)) shouts.push({ k: m, x: m.x, y: m.y, text: L[i], l: 3, old: true, z: 100 });
   }
   for (const sh of shouts) { sh.l -= dt; if (!sh.k.dead) { sh.x = sh.k.x; sh.y = sh.k.y; } else sh.l = Math.min(sh.l, 0.35); }
   shouts = shouts.filter(sh => sh.l > 0);
@@ -1001,13 +1012,19 @@ function ik(sx, sy, tx, ty, a, b, bend) {
 }
 function dot(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.3); ctx.fill(); ctx.stroke(); }
 
-function drawWeapon(wi, L, B, T, taser) {
+function drawWeapon(wi, L, B, T, taser, open) {
   ctx.lineWidth = B;
   if (taser && wi < 2) {
     const x = wi ? L : L + 4; pth('M' + (x - 5) + ',-2.4 L' + x + ',-2.4 L' + x + ',2.4 L' + (x - 5) + ',2.4 Z', 1); line(x, -1.4, x + 3, -1.4); line(x, 1.4, x + 3, 1.4);
     if (G.zcd <= 0 && Math.sin(clock * 23) > 0.2) { ctx.lineWidth = T; pth('M' + (x + 3) + ',-1.4 l1.6,1 l-1.4,0.8 l1.6,1'); ctx.lineWidth = B; }
   }
-  if (wi === 0) {
+  if (wi === 0 && open) {
+    // popped open mid-swat: a canopy at the business end
+    line(-3, 0, L, 0); pth('M-3,0 Q-9,0 -9,5 Q-9,8.5 -5.5,8');
+    ctx.beginPath(); ctx.moveTo(L * 0.5, -19); ctx.quadraticCurveTo(L * 1.12, -15, L + 2, 0); ctx.quadraticCurveTo(L * 1.12, 15, L * 0.5, 19);
+    ctx.quadraticCurveTo(L * 0.62, 13, L * 0.56, 9.5); ctx.quadraticCurveTo(L * 0.68, 5, L * 0.6, 0); ctx.quadraticCurveTo(L * 0.68, -5, L * 0.56, -9.5); ctx.quadraticCurveTo(L * 0.62, -13, L * 0.5, -19); ctx.fill(); ctx.stroke();
+    ctx.lineWidth = T; for (const y of [-9.5, 0, 9.5]) { ctx.beginPath(); ctx.moveTo(L + 2, 0); ctx.quadraticCurveTo(L * 0.9, y * 0.9, L * 0.57, y); ctx.stroke(); } ctx.lineWidth = B; line(L + 2, 0, L + 6, 0);
+  } else if (wi === 0) {
     line(-3, 0, L, 0);
     pth('M-3,0 Q-9,0 -9,5 Q-9,8.5 -5.5,8');
     ctx.beginPath(); ctx.moveTo(L * 0.26, 0); ctx.quadraticCurveTo(L * 0.5, -6.5, L * 0.9, -1.3); ctx.lineTo(L * 0.9, 1.3); ctx.quadraticCurveTo(L * 0.5, 6.5, L * 0.26, 0);
@@ -1053,7 +1070,7 @@ function weaponArm(A, sx, sy, restX, restY, restAng) {
   limb(sx, sy, e[0], e[1], 2.8); limb(e[0], e[1], hx, hy, 2.5);
   ctx.lineWidth = T; ctx.beginPath(); ctx.ellipse(e[0], e[1], 1.8, 2.4, 0, 0, 6.3); ctx.stroke();
   const cx = hx + (e[0] - hx) * 0.22, cy = hy + (e[1] - hy) * 0.22; line(cx - 2.4, cy - 0.6, cx + 2.4, cy + 0.6); ctx.lineWidth = B;
-  ctx.save(); ctx.translate(hx, hy); ctx.rotate(ang); drawWeapon(o.w, L, B, T, o.taser); ctx.restore();
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(ang); drawWeapon(o.w, L, B, T, o.taser, o.open); ctx.restore();
   dot(hx, hy, 2.3);
   ctx.lineWidth = T; line(hx - 1, hy - 1.6, hx + 1.4, hy - 1.2); line(hx - 1.4, hy, hx + 1.6, hy + 0.3); ctx.lineWidth = B;
 }
@@ -1542,7 +1559,7 @@ function hatX(h, cx, B, T_) {
   else if (h === 7) { pth('M' + (cx - 9.2) + ',-83 Q' + cx + ',-95 ' + (cx + 9.2) + ',-83 Z', 1); line(cx - 9.2, -83, cx + 16, -83); dot(cx, -93.4, 1.3); }
   ctx.lineWidth = B;
 }
-const look = (m, g) => ({ w: GZ[m.g].held, sw: m.sw, mv: m.mv, hurt: m.hurt, taser: m.mod && m.g === 0, hat: GZ[m.g].hat, cap: GZ[m.g].hat === 1, coat: coatOf(g),
+const look = (m, g) => ({ w: GZ[m.g].held, sw: m.sw, mv: m.mv, hurt: m.hurt, taser: m.mod && m.g === 0, open: m.g === 0 && m.lv >= 3 && m.sw > 0, hat: GZ[m.g].hat, cap: GZ[m.g].hat === 1, coat: coatOf(g),
   rage: m === g.m[0] && g.mine ? Math.max(0, Math.min(1, (50 - g.hp) / 45)) : 0 });
 function drawMember(m, g) {
   const v = viewOf(m.sw > 0 ? m.ax : m.fx, m.sw > 0 ? m.ay : m.fy);
@@ -1793,8 +1810,8 @@ function drawWorld() {
     for (let i = 0; i < 5; i++) { const a = i * 1.26; line(q.x + Math.cos(a) * r, q.y + Math.sin(a) * r, q.x + Math.cos(a) * (r + 4 * q.s), q.y + Math.sin(a) * (r + 4 * q.s)); }
   }
   if (!serene) for (const sh of shouts) {
-    const q = proj(sh.x, sh.y, 36); if (!q) continue;
-    ctx.save(); ctx.font = 'italic 13px Georgia,serif'; ctx.textAlign = 'center';
+    const q = proj(sh.x, sh.y, sh.z || 36); if (!q) continue;
+    ctx.save(); ctx.font = (sh.old ? '' : 'italic ') + '13px Georgia,serif'; ctx.textAlign = 'center';
     const w = ctx.measureText(sh.text).width / 2 + 8, x = Math.max(w, Math.min(VW - w, q.x)), y = q.y - 8 - (2 - sh.l) * 7;
     ctx.globalAlpha = Math.min(1, sh.l / 0.35);
     ctx.lineWidth = 0.7; line(q.x, q.y, q.x + (x - q.x) * 0.5, y + 5);

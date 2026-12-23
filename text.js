@@ -11,6 +11,8 @@ const TXT = {
   'shout.flying': ['I can see your bald spot!', 'From above you look even older!', 'CAW.', 'The sky hates you too!'],
 
   // ----- what the old people say -----
+  'banter': ['"Let\'s just go to an IHOP."', '"Does anybody know a good pharmacist?"', '"Ow. My hip."', '"It was never this loud in my day."', '"I had a hat like that. It was stolen. By a child."', '"Is it Tuesday? It feels like a Tuesday."', '"Somebody should write to the council."', '"I left the kettle on. I am almost sure."', '"Slow down. Some of us have knees."', '"In my day a park was for sitting."', '"Who\'s raising these kids?"', '"My son never calls me anymore."'],
+  'banter.low': ['"I cannot do this much longer."', '"Ow. My other hip."', '"That is it. I am writing a letter."', '"Is there an IHOP near here? I am serious now."', '"I should have stayed in."'],
   'mutter': ['A hot dog was a nickel. A nickel.', '"Eight dollars," he says, to the pond.', 'He remembers when insoles came with the shoes.', 'In his day a dollar bought the whole cart.', 'He counts it twice. It is still not enough for anything.', 'His first house cost less than this, he is fairly sure.'],
   'memory': ['The pond was bigger then. Or he was smaller.', 'His father taught him to skip stones here. Four skips was the record. It still is.', 'He met Margaret by this bench. She was feeding ducks he had been told not to feed.', 'They brought the boy here on Sundays. The boy liked the swings. He liked the quiet.', 'The boy moved to Vancouver. He calls on birthdays, mostly.', 'Margaret chose this bench at the end. She said it got the morning sun.', 'He comes for the sun. That is all. He has told everyone that is all.', 'Nothing comes to mind. He sits anyway.'],
   'part.alone': ['He has had enough. He goes home.', 'That will do. There is soup at home.', 'He has a letter to write to the council.'],
@@ -163,7 +165,7 @@ const TXT = {
 };
 // headings for the script page
 const TXT_GROUPS = [
-  ['shout', 'What the children shout'], ['mutter', 'At the hot dog cart, to himself'], ['memory', 'Benches (in order)'], ['part', 'Going home'],
+  ['shout', 'What the children shout'], ['banter', 'What the old people say while walking'], ['mutter', 'At the hot dog cart, to himself'], ['memory', 'Benches (in order)'], ['part', 'Going home'],
   ['rest', 'Sending someone home'], ['join', 'Someone joins'], ['full', 'Gang is full'], ['stage', 'The children get worse'], ['level', 'Levelling up'],
   ['grudge', 'Grudges and yo-yos'], ['yoyo', 'Grudges and yo-yos'], ['vendor', 'The hot dog boy'], ['shop', 'The hot dog cart'], ['item', 'The hot dog cart'], ['litter', 'After the sweets'], ['tooth', 'Baby teeth'], ['goth', 'The goths'], ['tent', 'The goths'],
   ['g', 'The old people'], ['title', 'Screens'], ['pause', 'Screens'], ['stand', 'Screens'], ['over', 'Screens'], ['serene', 'Screens'], ['coat', 'Screens'], ['sign', 'Signposts']

@@ -10,11 +10,14 @@ const TXT = {
   'shout.toddler': ['UP! UP!', 'MINE!', 'No nap!', 'Again!', 'Why?'],
   'shout.flying': ['I can see your bald spot!', 'You look even older from up here!', 'CAW.', 'The sky hates you too!'],
 
+  'shout.yeller': ['LA LA LA LA LA!', 'HEY! HEY! HEY! HEY!', 'YOU SMELL!', 'BOOOOO!', 'WHY ARE YOU SO OLD?', 'AAAAAAAH!'],
+  'shout.tattle': ['I\'m telling!', 'MUUUUM!', 'You\'re going to be in so much trouble!'],
   'shout.parent': ['How dare you swat my boy?', 'My child is an angel!', 'I want to speak to whoever runs this park!', 'He was only playing!', 'Do you know what those braces cost?'],
   'shout.keeper': ['Park is closed.', 'Out. All of you.', 'I have a home to go to.'],
   'event.wall': 'They are holding hands. All of them. In a line.',
   'event.ring': 'Duck, duck, goose. He is the goose.',
   'event.pack': 'A birthday party lets out.',
+  'event.tell': 'She told. A parent is on the way.',
   'event.parent': 'Somebody\'s parent has seen what happened.',
   'closing': 'A bell rings. The park is closing, and the groundskeepers want everybody out.',
 
@@ -38,14 +41,26 @@ const TXT = {
   'level.tea': "A cup of tea and a biscuit",
   'level.tea.does': "no upgrade; some patience back",
   'grudge': 'He adds one to the list. Grudges: {n}.',
-  'yoyo': 'He confiscates a yo-yo. He has {n}.',
 
   // ----- the hot dog boy -----
-  'vendor.hello': '"Duuude," says the hot dog boy, eventually. "Dogs are, like, eight bucks now. Inflation or whatever."',
+  'vendor.hello': "\"I don't care about the kids and I don't care about you,\" says the boy at the hot dog cart. \"What are you buying?\"",
+  'vendor.ram': '"For twenty? Mind your feet."',
+  'ticket.title': 'Lucky Pensioner',
+  'ticket.rule': 'three the same wins',
+  'ticket.none': 'Nothing. He checks it again, in better light.',
+  'ticket.cash': 'Three dollar signs. {n} dollars.',
+  'ticket.teeth': 'Three teeth. {n} baby teeth, in a little envelope. Nobody asks.',
+  'ticket.gear': 'Three umbrellas. A free upgrade for {what}.',
+  'ticket.jackpot': 'Three sevens! {n} dollars! He tells nobody.',
+  'eat': 'They all stop and eat. Nobody says anything.',
   'vendor.customer': "He's bought something now, so he can't very well swat the boy.",
-  'vendor.swat': '${n} falls out. "Get him," says the hot dog boy, from the ground.',
-  'shop.dog': 'Hot dog: restores patience',
-  'shop.ferrule': 'Rubber ferrule: everyone attacks faster',
+  'vendor.swat': "${n} falls out. \"You'll pay for that,\" says the hot dog boy from the ground, and he waves the children over.",
+  'shop.dogs': 'Hot dogs all round: everybody stops and eats; a lot of patience back',
+  'shop.ticket': 'Scratch ticket: could be nothing, could be sixty dollars',
+  'shop.ram': 'Slip him a twenty: he drives the cart through the children',
+  'shop.gear': 'Lost property: somebody\'s gear goes up a step',
+  'shop.coffee': 'Second coffee: everybody attacks twice as fast for 25 seconds',
+  'shop.pocket': 'For his pocket, on the button:',
   'shop.insoles': 'Orthopaedic insoles: everyone walks faster',
   'shop.magnet': 'Horseshoe magnet: pulls coins from far off',
   'shop.rub': "Vapour rub: a menthol cloud that keeps the children off for a while",
@@ -58,9 +73,10 @@ const TXT = {
   'tooth': "A baby tooth. It was coming out anyway. He pockets it.",
 
   // ----- the goths -----
-  'goth.intro': "A teenager in black is sitting on the grass, hating the park. \"We hate them too,\" she says. \"Bring us their baby teeth and whatever you're carrying. We'll make it worse.\"",
+  'goth.intro': "A teenager in black is sitting on the grass, hating the park. \"We hate them too,\" she says. \"Bring us their baby teeth. And something with a bit of wear on it, three upgrades at least. We'll make it worse.\"",
+  'goth.ready': "The goths would take {name}'s {gear} now.",
   'tent.text': "There are black tents with black bunting. \"Teeth,\" says a voice from inside. \"And only one of you comes in.\"",
-  'tent.ask': "They have {n} baby teeth. The goths want {cost} this time, and they want more each time.",
+  'tent.ask': "They have {n} baby teeth. The goths want {cost} this time, for gear that's been upgraded three times or more.",
   'tent.none': "The tents again. The goths have done all they can for this lot.",
   'tent.wait': 'nobody; walk on',
 
@@ -71,7 +87,7 @@ const TXT = {
   'g.him.meet': "A man with an umbrella is looking at the pond as though it owes him money. He nods at them and falls in.",
   'g.him.gear': 'umbrella',
   'g.him.does': "Swats whatever is in front of him, and bats back anything thrown.",
-  'g.him.up': ["Sprung ribs: a wider swat", "Backhand: he swats behind him as well", "It opens: the umbrella pops open mid-swat and scoops them up"],
+  'g.him.up': ["Sprung ribs: a wider swat", "Longer shaft: reaches further", "Oiled catch: swats more often", "It opens: the umbrella pops open mid-swat", "Lead in the handle: sends them further", "Backhand: he swats behind him as well"],
   'g.him.mod': "taser umbrella",
   'g.him.modtext': "She tapes something to the tip of the umbrella. \"Don't lick it.\" Now every swat jumps on to the children standing nearest.",
 
@@ -81,7 +97,7 @@ const TXT = {
   'g.gerald.meet': "Gerald has been standing here since Tuesday. \"I hook them,\" he says, \"and send them over my shoulder. I've stopped caring where they land.\"",
   'g.gerald.gear': 'cane',
   'g.gerald.does': 'Hooks one child and throws them over his shoulder, through whoever is behind.',
-  'g.gerald.up': ["Longer cane: hooks from further off", "Second helping: hooks two at a time", "Brass handle: hooks three, and throws them harder"],
+  'g.gerald.up': ["Longer cane: hooks from further off", "Loose wrist: hooks more often", "Second helping: hooks two at a time", "Brass handle: throws them harder", "Longer still: hooks from further again", "Third helping: hooks three at a time"],
   'g.gerald.mod': "wallet chain",
   'g.gerald.modtext': "A wallet chain is fixed to the cane. \"It's from my good trousers,\" says the goth, and looks away. Gerald can now hook from a very long way off.",
 
@@ -91,7 +107,7 @@ const TXT = {
   'g.mabel.meet': "Mabel doesn't look up. \"My hip's gone, but the frame's fine. I bring it down hard and they don't see it coming.\"",
   'g.mabel.gear': 'walking frame',
   'g.mabel.does': "Comes down hard, all the way round her. Slow.",
-  'g.mabel.up': ["Tennis balls on the feet: a bigger slam", "Lighter alloy: slams more often", "Both hips: bigger again, and harder"],
+  'g.mabel.up': ["Tennis balls on the feet: a bigger slam", "Lighter alloy: slams more often", "Elbows out: slams harder", "Wider stance: bigger again", "Good breakfast: more often again", "Both hips: every slam comes down twice"],
   'g.mabel.mod': "studs and an amp",
   'g.mabel.modtext': "The frame comes back with studs on it and a small amplifier in the basket. Mabel says it's too loud, but she's smiling. Every slam is much bigger.",
 
@@ -101,7 +117,7 @@ const TXT = {
   'g.walter.meet': "Walter was asked to leave the bowls club over this. \"Aim low,\" he says. \"They're all short.\"",
   'g.walter.gear': 'lawn bowl',
   'g.walter.does': 'Rolls in a straight line through everybody.',
-  'g.walter.up': ["Heavier wood: a bigger bowl", "Bias: a second bowl, slightly left", "Club champion, 1987: bowls much more often"],
+  'g.walter.up': ["Heavier wood: a bigger bowl", "Practice: bowls more often", "Bias: a second bowl, slightly left", "Heavier still: bigger again", "More practice: more often again", "Club champion, 1987: one more bowl"],
   'g.walter.mod': "eight balls",
   'g.walter.modtext': "They've painted his bowls black with a small white eight on each. Walter has never played pool. He now bowls three at a time.",
 
@@ -111,7 +127,7 @@ const TXT = {
   'g.agnes.meet': "Agnes is wearing one slipper. \"The other one comes back,\" she says. \"It always comes back.\"",
   'g.agnes.gear': 'slipper',
   'g.agnes.does': "Flies out a long way and comes back. Good for the ones who stand off and throw things.",
-  'g.agnes.up': ["Good wrist: flies further", "The other slipper: throws two", "Thrown in anger: quicker"],
+  'g.agnes.up': ["Good wrist: flies further", "Thrown in anger: throws more often", "The other slipper: throws two", "Rubber sole: flies further again", "Properly cross now: more often again", "Somebody else's slipper: throws three"],
   'g.agnes.mod': "platform boots",
   'g.agnes.modtext': "They give her platform boots with eleven buckles each. The boots come back the same as the slippers did, and hit a lot harder.",
 
@@ -121,7 +137,7 @@ const TXT = {
   'g.norman.meet': "Norman taught geography for forty-one years and still has a lot to say. \"If I may,\" he says, and carries on before anyone answers.",
   'g.norman.gear': 'lecture',
   'g.norman.does': "Talks at everyone in front of him until they stop moving. If he gets to them twice, they give up and lie down.",
-  'g.norman.up': ["Louder: carries further", "Digressions: wider", "And another thing: longer, and more often"],
+  'g.norman.up': ["Louder: carries further", "Digressions: wider", "And another thing: more often", "A second point: they stop for longer", "Louder still: carries further again", "No further questions: wider and longer"],
   'g.norman.mod': "megaphone",
   'g.norman.modtext': "Somebody hands Norman a megaphone covered in stickers. The whole park can hear him now, in every direction.",
 
@@ -131,7 +147,7 @@ const TXT = {
   'g.stan.meet': "Stan has fished this pond for thirty years and never caught a thing. \"Children, though,\" he says. \"Children bite.\"",
   'g.stan.gear': 'fishing rod',
   'g.stan.does': 'Hooks one a long way off and reels them in, through everyone on the way.',
-  'g.stan.up': ["Longer line: casts further", "Quicker reel: casts more often", "Reinforced rod: he gives the child a shake on arrival"],
+  'g.stan.up': ["Longer line: casts further", "Quicker reel: casts more often", "Reinforced rod: he gives the child a shake on arrival", "Sea line: further again", "Oiled reel: more often again", "A second hook: lands one more"],
   'g.stan.mod': "fishnet",
   'g.stan.modtext': "They tie fishnet to the line. \"It was a stocking,\" says one of them. Nobody asks whose. Stan now lands three at a time.",
 
@@ -141,7 +157,7 @@ const TXT = {
   'g.clive.meet': "Clive is banned from four courses. \"I aim for the heads,\" he says. \"It bounces better.\"",
   'g.clive.gear': 'golf club',
   'g.clive.does': 'One ball, three heads.',
-  'g.clive.up': ["Rubberised ball: five heads", "Follow-through: tees off more often", "All rubber: seven heads"],
+  'g.clive.up': ["Rubberised ball: four heads", "Follow-through: tees off more often", "More rubber: five heads", "Shorter backswing: more often again", "Even more rubber: six heads", "All rubber: eight heads"],
   'g.clive.mod': "studded ball",
   'g.clive.modtext': "The ball comes back black, with studs. Clive lines it up for a long time. It keeps bouncing well past seven heads.",
 
@@ -151,7 +167,7 @@ const TXT = {
   'g.doris.meet': "Doris is knitting something with too many arms. \"It's for all of them,\" she says, and nods at the children.",
   'g.doris.gear': 'wool',
   'g.doris.does': 'Throws a ball of wool. It flattens the first child and tangles the rest.',
-  'g.doris.up': ["Chunky wool: a bigger tangle", "Double knit: holds them longer", "Quick hands: more often"],
+  'g.doris.up': ["Chunky wool: a bigger tangle", "Double knit: holds them longer", "Quick hands: more often", "Chunkier: bigger again", "Triple knit: longer again", "A second ball: throws two"],
   'g.doris.mod': "black wool",
   'g.doris.modtext': "They give her black wool. It's wiry and smells of bonfires. \"Lovely,\" says Doris. Anyone caught in the middle of it stays down.",
 
@@ -161,7 +177,7 @@ const TXT = {
   'g.edith.meet': "Edith feeds the pigeons bread she's been saving for weeks. \"I hit one of them with the loaf,\" she says. \"The birds do the rest.\"",
   'g.edith.gear': 'stale loaf',
   'g.edith.does': "Stuns a child with a loaf, and the pigeons come down for the bread.",
-  'g.edith.up': ["A second loaf: two loaves a toss, so two flocks", "Seeded: the flocks stay longer", "A third loaf: three loaves a toss"],
+  'g.edith.up': ["Seeded: the pigeons stay longer", "A second loaf: two loaves a toss", "Staler: stuns for longer", "A third loaf: three loaves a toss", "Day-old baguette: throws more often", "The whole bakery: four loaves a toss"],
   'g.edith.mod': "ravens",
   'g.edith.modtext': "The goths know some ravens, and introduce them. The ravens are bigger and quicker than the pigeons.",
 
@@ -171,7 +187,7 @@ const TXT = {
   'g.reg.meet': "Reg has a bulldog called Clement. \"He goes where he likes,\" says Reg. \"I just hold the lead.\"",
   'g.reg.gear': 'bulldog',
   'g.reg.does': 'Clement goes out, bites whoever is nearest, and comes back.',
-  'g.reg.up': ["Longer lead: Clement goes further", "Skipped breakfast: bites faster", "Second wind: stays out longer"],
+  'g.reg.up': ["Longer lead: Clement goes further", "Skipped breakfast: bites faster", "Second wind: stays out longer", "No lunch either: goes out more often", "No lead: goes further again", "Clementine: a second bulldog"],
   'g.reg.mod': "spiked collar",
   'g.reg.modtext': "Clement is fitted with a spiked collar. He looks at himself in the pond for a long time. He goes out more often now, and stays out longer.",
 
@@ -186,7 +202,7 @@ const TXT = {
   'book.purse': 'Loose change: start each walk with five dollars more',
   'book.friend': 'An old friend: somebody he has met before starts the walk with him',
   'stand.sub': "He keeps score. He always has.",
-  'over.keeps': "He keeps the grudges and the yo-yos for next time.",
+  'over.keeps': "He keeps the grudges for next time.",
   'serene': "The park is full of perfectly ordinary children.",
   'coat': ['plain coats', 'tweed', 'pinstripe', 'tartan'],
   'sign.old': 'somebody old',
@@ -204,7 +220,7 @@ const TXT = {
 const TXT_GROUPS = [
   ['shout', 'What the children shout'], ['banter', 'What the old people say while walking'], ['event', 'Things that happen'], ['closing', 'Things that happen'], ['mutter', 'At the hot dog cart, to himself'], ['memory', 'Benches (in order)'], ['part', 'Going home'],
   ['rest', 'Sending someone home'], ['join', 'Someone joins'], ['full', 'Gang is full'], ['stage', 'The children get worse'], ['level', 'Levelling up'],
-  ['grudge', 'Grudges and yo-yos'], ['yoyo', 'Grudges and yo-yos'], ['vendor', 'The hot dog boy'], ['shop', 'The hot dog cart'], ['item', 'The hot dog cart'], ['litter', 'After the sweets'], ['tooth', 'Baby teeth'], ['goth', 'The goths'], ['tent', 'The goths'],
+  ['grudge', 'Grudges'], ['vendor', 'The hot dog boy'], ['ticket', 'Scratch tickets'], ['eat', 'The hot dog cart'], ['shop', 'The hot dog cart'], ['item', 'The hot dog cart'], ['litter', 'After the sweets'], ['tooth', 'Baby teeth'], ['goth', 'The goths'], ['tent', 'The goths'],
   ['g', 'The old people'], ['book', 'The grudge book'], ['title', 'Screens'], ['pause', 'Screens'], ['stand', 'Screens'], ['over', 'Screens'], ['serene', 'Screens'], ['coat', 'Screens'], ['sign', 'Signposts']
 ];
 if (typeof module !== 'undefined') module.exports = { TXT, TXT_GROUPS };

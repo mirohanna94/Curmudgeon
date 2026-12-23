@@ -45,7 +45,7 @@ let KEY = ''; try { KEY = localStorage.getItem('curmudgeon.editkey') || ''; } ca
 const status = t => document.getElementById('status').textContent = t;
 document.getElementById('lock').textContent = KEY ? 'This browser has the editing key, so it can save.' : 'Reading only: this browser has no editing key. Open the editing link once and it is remembered.';
 if (!KEY) document.getElementById('save').disabled = true;
-const WHO = { him: 'The man with the umbrella', normal: 'Ordinary children', feral: 'Feral children', horned: 'Horned children', rich: 'The rich kid', toddler: 'Toddlers', flying: 'The flying kind' };
+const WHO = { him: 'The man with the umbrella', normal: 'Ordinary children', feral: 'Feral children', horned: 'Horned children', rich: 'The rich kid', toddler: 'Toddlers', flying: 'The flying kind', yeller: 'The yellers', tattle: 'The one who tells', parent: 'Parents', keeper: 'Groundskeepers' };
 const PART = { trait: 'what they are like, in a line', says: 'things only they say, while walking', name: 'name', meet: 'says, on meeting', gear: 'carries', does: 'what it does', up: 'improvements, in order', mod: 'what the goths turn it into', modtext: 'what the goths do to it' };
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 function labelOf(k) {

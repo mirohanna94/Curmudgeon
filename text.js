@@ -191,6 +191,16 @@ const TXT = {
   'g.reg.mod': "spiked collar",
   'g.reg.modtext': "Clement is fitted with a spiked collar. He looks at himself in the pond for a long time. He goes out more often now, and stays out longer.",
 
+  'g.lionel.trait': "Came out for the paper in his dressing gown and hasn't been back in.",
+  'g.lionel.says': ["\"Has anyone seen my glasses?\"", "\"Nobody reads any more.\"", "\"It says here it's the parents' fault.\""],
+  'g.lionel.name': 'Lionel',
+  'g.lionel.meet': "Lionel is in his dressing gown, with a newspaper rolled up very tight. \"I only came out for the paper,\" he says. The paper is from March.",
+  'g.lionel.gear': 'newspaper',
+  'g.lionel.does': "Quick swats, right and then left. Nothing behind him. If he walks first, he does straight ahead as well.",
+  'g.lionel.up': ["The Sunday edition: reaches further", "All the supplements: a wider swat", "Speed reader: swats more often", "Broadsheet: reaches further again", "The hard news: sends them further", "The back page: he swats behind him as well"],
+  'g.lionel.mod': "the obituaries",
+  'g.lionel.modtext': "The goths only read the obituaries, so they give him theirs. It's two years' worth, and heavy. Lionel recognises some of the names. He now swats both sides at once, and harder.",
+
   // ----- cards and screens -----
   'title.sub': 'some old people, a park, some children',
   'pause': 'They stop for a moment.',

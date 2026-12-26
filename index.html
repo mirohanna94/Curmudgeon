@@ -34,7 +34,7 @@ html.night canvas{filter:invert(1) hue-rotate(180deg)}
 <script src="text.js"></script>
 <script>
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const BUILD = 'build 2026-12-25 22:44';
+const BUILD = 'build 2026-12-26 00:06';
 const TOUCH = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
 const INK = '#111', LW = 1.1, TOP = -220, BOT = 140;
 let W, H, S, VW, VH, dpr;
@@ -185,6 +185,8 @@ function sfx(name, a) {
     case 'thud': tone('sine', 150, 70, 0.14, 0.3); hiss(500, 200, 1, 0.05, 0.1); break;
     case 'swat': hiss(700, 2600, 1.6, 0.1, 0.16); break;
     case 'paper': hiss(2600, 900, 0.9, 0.05, 0.2); tone('triangle', 330, 190, 0.045, 0.12); break;
+    case 'fire': hiss(700, 2600, 0.8, 0.5, 0.26, 0.2); break;
+    case 'summon': tone('sawtooth', 70, 160, 0.5, 0.14); tone('sine', 220, 110, 0.5, 0.16, 0.1); break;
     case 'twang': tone('triangle', 240, 520, 0.05, 0.2); tone('triangle', 500, 210, 0.16, 0.14, 0.05); break;
     case 'sick': tone('sawtooth', 150, 70, 0.4, 0.14); hiss(500, 1100, 1.4, 0.45, 0.24, 0.12); for (let i = 0; i < 4; i++) tone('sine', 260 - i * 30, 120, 0.06, 0.12, 0.35 + i * 0.08); break;
     case 'hook': tone('triangle', 280, 760, 0.1, 0.13); hiss(1800, 3600, 2, 0.07, 0.07); break;
@@ -491,7 +493,7 @@ function netTick(dt) {
     net.send(duo.chan, { t: 'snap', h: packGang(G), hp: r1(G.hp),
       k: kids.map(k => [k.id, k.type, k.tier, r1(k.x), r1(k.y), k.stun > 0 ? 1 : 0, k.cling ? 1 : 0, k.an > 0 ? 1 : 0, k.wait > 0 ? 1 : 0, r2(k.q || 0), k.mad > 0 ? 1 : 0]),
       b: balls.map(b => [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), b.r, b.friendly ? 1 : 0]),
-      u: puddles.map(u => [r1(u.x), r1(u.y), Math.round(u.l * 10) / 10, u.v ? 1 : 0]),
+      u: puddles.map(u => [r1(u.x), r1(u.y), Math.round(u.l * 10) / 10, u.v || 0]),
       th: things.map(o => ({ ...flat(o), nx: o.k ? r1(o.k.x) : null, ny: o.k ? r1(o.k.y) : null })), g: { dmg: r1(duo.dmg), slow: G2.slow || 1, lvl, t: r1(t) }, ev: evs.splice(0) });
   }
   if (!duo.host && (gT -= dt) <= 0) { gT = 0.08; net.send(duo.chan, { t: 'g', m: packGang(G), cd: G.cdMul * (G.coffee > 0 ? 0.5 : 1), up: META.up, hp: r1(G.hp) }); }
@@ -587,7 +589,8 @@ function spawn(L, at, force) {
   // these three turn up whatever the hour, a few at a time
   const some = (ty, after, odds, most) => force == null && t > after && rand() < odds && kids.reduce((n, o) => n + (o.type === ty), 0) < most;
   const odd = some(14, 70, 0.04, 2 + Math.floor(min / 3)) ? 14 : some(16, 55, 0.03, 2) ? 16 : some(15, 35, 0.07, 6 + min) ? 15 : 0;
-  if (odd) { k.type = odd; k.tier = 0; }
+  // past five minutes they start to turn up with horns, one kind at a time, and each does something new
+  if (odd) { k.type = odd; k.tier = t > (odd === 16 ? 300 : odd === 15 ? 345 : 390) && rand() < 0.6 ? 2 : 0; }
   else if (force != null) k.type = force;
   else if (!k.tier) {
     // 1 soccer, 2 tennis, 3 scooter, 4 water balloons, 5 toddlers (a pack), 6 rich kid. Each minute has one kind there is a lot of.
@@ -611,6 +614,7 @@ function spawn(L, at, force) {
   if (rile > 0) k.spd *= 1.35;
   if (k.type === 6) k.spd = 56 + Math.min(40, t / 14);
   if (k.type === 5) k.spd = 96 + Math.min(50, t / 12);
+  if (k.type === 15 && k.tier) k.hp--;
   if (k.type === 15) k.spd = 40 + Math.min(34, t / 15);
   if (k.type === 16) k.spd = 52 + Math.min(26, t / 16);
   kids.push(k);
@@ -619,6 +623,10 @@ function spawn(L, at, force) {
 }
 // things that happen on top of the steady crowd: a line holding hands, a ring closing in, a party arriving all at once
 function beSick(k, ux, uy) {
+  if (k.tier === 2) { // a stripe of it, straight at them
+    for (let i = 0; i < 3; i++) puddles.push({ x: k.x + ux * (18 + i * 27), y: k.y + uy * (18 + i * 27), l: 7 + i * 0.4, v: 2 });
+    sfx('sick'); sfx('fire'); k.an = 0.3; k.type = 0; k.q = 0; k.st = 2; k.stun = 0.8; if (!told.fire) { told.fire = 1; say(T('event.fire')); } return;
+  }
   const x = k.x + ux * 16, y = k.y + uy * 16; puddles.push({ x, y, l: 12, v: 1 }); sfx('sick'); k.an = 0.3; k.type = 0; k.q = 0; k.st = 2; k.stun = 0.8; // and then he feels much better
   let n = 0; for (const o of kids) if (o !== k && !o.dead && !isBig(o.type) && o.type !== 16 && Math.hypot(o.x - x, o.y - y) < 150) { if (!(o.mad > 0)) o.spd *= 1.45; o.mad = 9; if (n++ < 2) shouts.push({ k: o, x: o.x, y: o.y, text: pick('shout.disgust'), l: 2, z: 36 }); }
   say(T('event.puke'));
@@ -648,7 +656,9 @@ function spawnBig(L, type) {
 // the big kid: the first bonk, whatever it is, only sends him back a few steps
 function shove(k, dx, dy) {
   if (k.type !== 15 || k.shoved || k.spd == null) return false;
-  k.shoved = true; k.hook = false; k.stun = 0; k.dazed = false; k.push = 0.32; k.px = dx; k.py = dy; k.an = 0.3; sfx('thud'); puffs.push({ x: k.x, y: k.y, l: 0.18 }); shake = 0.08; return true;
+  k.shoved = true; k.hook = false; k.stun = 0; k.dazed = false;
+  if (k.tier === 2) { k.charge = 2; k.an = 0.3; sfx('thud'); shake = 0.08; if (!told.charge) { told.charge = 1; say(T('event.charge')); } return true; }
+  k.push = 0.32; k.px = dx; k.py = dy; k.an = 0.3; sfx('thud'); puffs.push({ x: k.x, y: k.y, l: 0.18 }); shake = 0.08; return true;
 }
 function hit(k, dx, dy, pw, style) {
   if (k.dead || shove(k, dx, dy)) return;
@@ -892,6 +902,9 @@ function updateThings(dt) {
       o.a += dt * 1.5; o.x = o.sx + (o.tx - o.sx) * o.a; o.y = o.sy + (o.ty - o.sy) * o.a;
       if (o.a >= 1) { o.done = true; sfx('cake'); shake = 0.25; hitStop = 0.08; puffs.push({ x: o.tx, y: o.ty, l: 0.18 }); for (const k of kids) { const ex = k.x - o.tx, ey = k.y - o.ty, e = Math.hypot(ex, ey) || 1; if (!k.dead && e < 80) { k.hp = 1; hit(k, ex / e, ey / e, 1.7); } } things.push({ t: 'ringfx', x: o.tx, y: o.ty, r: 80, l: 0.24 }); }
     } else if (o.t === 'ringfx') { if ((o.l -= dt) <= 0) o.done = true;
+    } else if (o.t === 'circle') {
+      if (!kids.some(k => k.id === o.by && !k.dead) || allGangs().some(g => g.m.some(m => Math.hypot(m.x - o.x, m.y - o.y) < 20))) { o.done = true; puffs.push({ x: o.x, y: o.y, l: 0.18 }); continue; }
+      if (o.b >= 1) { o.done = true; sfx('summon'); shake = 0.1; puffs.push({ x: o.x, y: o.y, l: 0.2 }); const n = spawn(p, { x: o.x, y: o.y }, 0); if (n) { n.tier = 2; n.hp = 3 + Math.floor(heat() / 3.2); n.stun = 0.5; } }
     } else if (o.t === 'launch') {
       if (o.a > 0) o.a -= dt;
       const own = kids.find(k => k.id === o.by && !k.dead); let near_ = null, nd = 1e9;
@@ -1155,7 +1168,7 @@ function tickShouts(dt) {
   if (shoutT <= 0) {
     const big = kids.filter(k => isBig(k.type) && Math.hypot(k.x - p.x, k.y - p.y) < 340 && dep(k.x, k.y) > 140), c = big.length && rand() < 0.5 ? big : kids.filter(k => Math.hypot(k.x - p.x, k.y - p.y) < 340 && dep(k.x, k.y) > 140);
     if (c.length) {
-      const k = c[Math.floor(rand() * c.length)], L = TA(k.type === 8 ? 'shout.parent' : k.type === 9 ? 'shout.keeper' : k.type === 10 ? 'shout.yeller' : k.type === 14 ? 'shout.nerd' : k.type === 15 ? 'shout.big' : k.type === 16 ? 'shout.sick' : k.type === 13 ? 'shout.tattle' : k.type === 7 ? 'shout.flying' : k.type === 6 ? 'shout.rich' : k.type === 5 ? 'shout.toddler' : k.tier === 2 ? 'shout.horned' : k.tier === 1 ? 'shout.feral' : 'shout.normal');
+      const k = c[Math.floor(rand() * c.length)], L = TA(k.type === 8 ? 'shout.parent' : k.type === 9 ? 'shout.keeper' : k.type === 10 ? 'shout.yeller' : k.type === 14 && !k.tier ? 'shout.nerd' : k.type === 15 && !k.tier ? 'shout.big' : k.type === 16 && !k.tier ? 'shout.sick' : k.type === 13 ? 'shout.tattle' : k.type === 7 ? 'shout.flying' : k.type === 6 ? 'shout.rich' : k.type === 5 ? 'shout.toddler' : k.tier === 2 ? 'shout.horned' : k.tier === 1 ? 'shout.feral' : 'shout.normal');
       // lines about a lady are only shouted at the ladies, and lines about a man only at the men
       let who = G.m[0], bd = 1e9; for (const g of allGangs()) for (const m of g.m) { const d = Math.hypot(m.x - k.x, m.y - k.y); if (d < bd) { bd = d; who = m; } }
       const lady = LADIES.includes(GZ[who.g].id), ok = L.filter(q => lady ? !MANLY.test(q) : !LADYLY.test(q)), L2 = ok.length ? ok : L;
@@ -1239,6 +1252,14 @@ function update(dt) {
     if (d > 1100 && !k.hook) { k.gone = true; continue; }
     if (k.an > 0) k.an -= dt;
     if (k.mad > 0 && (k.mad -= dt) <= 0) k.spd /= 1.45;
+    if (k.charge > 0) {
+      // paws the ground, picks a line, and runs along it whether or not they are still there
+      k.charge -= dt; k.q = 1; k.at -= dt;
+      if (k.charge > 1.45) { k.px = dx / d; k.py = dy / d; k.x -= dx / d * 14 * dt; k.y -= dy / d * 14 * dt; }
+      else { k.x += k.px * 255 * dt; k.y += k.py * 255 * dt; if (d < 20 && k.at <= 0) { k.at = 1.5; g.hp -= 11; m.hurt = 0.2; shake = 0.2; } }
+      if (k.charge <= 0) { k.q = 0; k.stun = 1; }
+      const pd = Math.hypot(k.x, k.y); if (pd < POND + 6) { k.x = k.x / (pd || 1) * (POND + 6); k.y = k.y / (pd || 1) * (POND + 6); } continue;
+    }
     if (k.push > 0) { k.push -= dt; k.x += k.px * 230 * dt; k.y += k.py * 230 * dt; continue; }
     if (k.stun > 0) { k.stun -= dt; continue; }
     k.bored = false;
@@ -1284,13 +1305,15 @@ function update(dt) {
     } else if (k.type === 14) {
       // stops well out of reach, kneels down and builds; then a few steps to one side and builds another
       if (k.job && k.job.done) { k.job = null; k.wait = 0; }
-      if (k.job) { k.job.b += dt / 3.6; if (k.job.b >= 1) { k.job.b = 1; k.job = null; k.wait = 0; k.step = 1.1; k.sd = rand() < 0.5 ? 1 : -1; } }
+      if (k.job) { k.job.b += dt / (k.job.t === 'circle' ? 6 : 3.6); if (k.job.b >= 1) { k.job.b = 1; k.job = null; k.wait = 0; k.step = 1.1; k.sd = rand() < 0.5 ? 1 : -1; } }
       else if (k.step > 0) { k.step -= dt; k.x += -dy / d * k.sd * k.spd * dt; k.y += dx / d * k.sd * k.spd * dt; }
       else if (d > 225) { k.x += dx / d * k.spd * dt; k.y += dy / d * k.spd * dt; }
       else if (d < 120) { k.x -= dx / d * k.spd * 0.8 * dt; k.y -= dy / d * k.spd * 0.8 * dt; }
       else {
-        const all = things.filter(o => o.t === 'launch');
-        if (all.length < 8 && all.filter(o => o.by === k.id).length < 2) {
+        const all = things.filter(o => o.t === (k.tier === 2 ? 'circle' : 'launch'));
+        if (k.tier === 2) {
+          if (all.length < 3) { k.job = { t: 'circle', by: k.id, x: k.x + dx / d * 24, y: k.y + dy / d * 24, b: 0 }; things.push(k.job); k.wait = 1; if (!told.circle) { told.circle = 1; say(T('event.circle')); } }
+        } else        if (all.length < 8 && all.filter(o => o.by === k.id).length < 2) {
           k.job = { t: 'launch', by: k.id, x: k.x + dx / d * 13, y: k.y + dy / d * 13, b: 0, cd: 0.8, a: 0, l: 22, f: Math.atan2(dy, dx) }; things.push(k.job); k.wait = 1;
           if (!told.nerd) { told.nerd = 1; say(T('event.nerd')); }
         }
@@ -1324,7 +1347,8 @@ function update(dt) {
   }
   for (const u of puddles) u.l -= dt;
   puddles = puddles.filter(u => u.l > 0);
-  for (const g of GS) g.slow = (1 - Math.min(0.6, g.cn * 0.12)) * (puddles.some(u => Math.hypot(u.x - g.m[0].x, u.y - g.m[0].y) < 34) ? 0.55 : 1);
+  for (const g of GS) g.slow = (1 - Math.min(0.6, g.cn * 0.12)) * (puddles.some(u => u.v !== 2 && Math.hypot(u.x - g.m[0].x, u.y - g.m[0].y) < 34) ? 0.55 : 1);
+  for (const g of GS) if (puddles.some(u => u.v === 2 && u.l > 0.4 && Math.hypot(u.x - g.m[0].x, u.y - g.m[0].y) < 19)) { g.hp -= 7 * dt; g.m[0].hurt = 0.1; }
   for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) {
     const a = kids[i], b = kids[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
     if (d2 < 144 && d2 > 0.01 && !a.cling && !b.cling && !a.hook && !b.hook) {
@@ -2342,6 +2366,19 @@ function drawLaunch(o) {
   }
   ctx.restore();
 }
+function flame(x, y, s, i) {
+  const w = Math.sin(clock * 11 + i * 1.9) * 1.6 * s, h = (9 + Math.sin(clock * 9 + i * 2.7) * 1.8) * s; ctx.save();
+  ctx.fillStyle = '#e8622c'; pth('M' + (x - 3 * s) + ',' + y + ' Q' + (x - 4.4 * s) + ',' + (y - h * 0.5) + ' ' + (x + w) + ',' + (y - h) + ' Q' + (x + 4.4 * s) + ',' + (y - h * 0.45) + ' ' + (x + 3 * s) + ',' + y + ' Z', 1);
+  ctx.fillStyle = '#f2c94c'; ctx.beginPath(); ctx.moveTo(x - 1.5 * s, y - 0.4); ctx.quadraticCurveTo(x - 1.8 * s, y - h * 0.3, x + w * 0.4, y - h * 0.52); ctx.quadraticCurveTo(x + 1.8 * s, y - h * 0.3, x + 1.5 * s, y - 0.4); ctx.fill(); ctx.restore();
+}
+// chalk on the ground, drawn as he goes: the ring first, then the star
+function drawCircle(o) {
+  const P = [], R = 19, n = 40, ring = Math.min(1, o.b / 0.5), star = Math.max(0, (o.b - 0.5) / 0.5) * 5; ctx.save(); ctx.strokeStyle = RED_; ctx.lineWidth = 2;
+  const seg = (x1, y1, x2, y2) => { const a = proj(o.x + x1, o.y + y1, 0), b = proj(o.x + x2, o.y + y2, 0); if (a && b) line(a.x, a.y, b.x, b.y); };
+  for (let i = 0; i < n * ring; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832; seg(Math.cos(a) * R, Math.sin(a) * R, Math.cos(b) * R, Math.sin(b) * R); }
+  for (let i = 0; i < star; i++) { const f = Math.min(1, star - i), a = i * 2.5133, b = (i + 1) * 2.5133, x1 = Math.cos(a) * R, y1 = Math.sin(a) * R; seg(x1, y1, x1 + (Math.cos(b) * R - x1) * f, y1 + (Math.sin(b) * R - y1) * f); }
+  ctx.restore();
+}
 function propCap(sp) { // drawn round a head at (0, -22)
   ctx.save(); ctx.fillStyle = '#d8442f'; pth('M-5.6,-24 Q-5.4,-30 0,-30 L0,-24 Z', 1); ctx.fillStyle = '#6bb6e0'; pth('M5.6,-24 Q5.4,-30 0,-30 L0,-24 Z', 1); ctx.fillStyle = '#f2c94c'; pth('M-2,-24 Q-1.8,-30 0,-30 Q1.8,-30 2,-24 Z', 1); ctx.restore();
   line(0, -30, 0, -32.6); const w = 6.4 * Math.cos(sp); ctx.save(); ctx.fillStyle = '#f2c94c'; for (const d of [-1, 1]) { ctx.beginPath(); ctx.ellipse(d * w / 2, -33, Math.max(0.6, Math.abs(w / 2)), 1.2, 0, 0, 6.3); ctx.fill(); ctx.stroke(); } ctx.restore(); dot(0, -33, 0.8);
@@ -2350,10 +2387,12 @@ function drawProp3(x, y, z, r) { const q = proj(x, y, z); if (!q) return; ctx.sa
 // the builder, the big one and the green one
 function drawKidY(k) {
   const q = proj(k.x, k.y, 0); if (!q) return;
-  const ty = k.type, nice = k.nice, big = ty === 15, z = big ? 1.25 : 1, build = ty === 14 && k.wait && !nice; shadow(q.x, q.y, (big ? 10 : 7) * q.s);
-  const run = k.stun > 0 || build || k.push > 0 ? k.ph : k.ph + t * (big ? 9 : ty === 16 ? 7 : 13), sn = build ? 0 : Math.sin(run), away = nice ? k.back : dep(k.x, k.y) < dep(p.x, p.y) - 6, B = lw(q.s) / q.s / z, T_ = B * 0.6, an = k.an > 0 ? k.an / 0.3 : 0, g = ty === 16 && !nice ? Math.min(1, k.q || 0) : 0;
+  const ty = k.type, nice = k.nice, dem = k.tier === 2, chg = dem && ty === 15 && k.q > 0, big = ty === 15, z = big ? 1.25 : 1, build = ty === 14 && k.wait && !nice; shadow(q.x, q.y, (big ? 10 : 7) * q.s);
+  const run = k.stun > 0 || build || k.push > 0 ? k.ph : k.ph + t * (chg ? 22 : big ? 9 : ty === 16 ? 7 : 13), sn = build ? 0 : Math.sin(run), away = nice ? k.back : dep(k.x, k.y) < dep(p.x, p.y) - 6, B = lw(q.s) / q.s / z, T_ = B * 0.6, an = k.an > 0 ? k.an / 0.3 : 0, g = ty === 16 && !nice ? Math.min(1, k.q || 0) : 0;
   ctx.save(); ctx.translate(q.x, q.y); ctx.scale((q.x < PMX ? q.s : -q.s) * z, q.s * z); ctx.lineWidth = B;
   if (k.push > 0) ctx.rotate(-0.25);
+  if (chg) ctx.rotate(0.2);
+  if (dem) { const tw = Math.sin(run * 0.5) * 2, bx = big ? -6 : -3; ctx.beginPath(); ctx.moveTo(bx, -8.6); ctx.quadraticCurveTo(bx - 6, -6 + tw, bx - 7, -12 + tw); ctx.stroke(); ctx.save(); ctx.fillStyle = INK; pth('M' + (bx - 7) + ',' + (-15.4 + tw) + ' l-1.8,3.8 l3.6,0 Z', 1); ctx.restore(); }
   for (const sd of [-1, 1]) {
     const lift = Math.max(0, sd * sn), w = big ? 3.2 : 2, kx = sd * (w + 0.4) + lift * sd, fx = sd * (w + 0.6);
     if (build) { limb(sd * 2, -7, sd * 2 + 4, -4.6, 1.5); limb(sd * 2 + 4, -4.6, sd * 2 - 1, -0.6, 1.3); }
@@ -2379,9 +2418,10 @@ function drawKidY(k) {
       if (g < 0.6) { line(4, -16, 6.6, -12.6); line(6.6, -12.6, 1.6, -12); dot(1.4, -12, 1.1); }
     }
   }
-  ctx.save(); if (g > 0) { const c = Math.round(255 - g * 95); ctx.fillStyle = 'rgb(' + c + ',' + Math.round(255 - g * 35) + ',' + Math.round(255 - g * 150) + ')'; } else if (k.mad > 0) ctx.fillStyle = '#f0a090';
+  if (dem) { ctx.save(); ctx.fillStyle = INK; pth(big ? 'M-5.4,-22 Q-10.6,-24 -10.4,-29.6 Q-7.6,-26.6 -4.6,-25.6 Z M5.4,-22 Q10.6,-24 10.4,-29.6 Q7.6,-26.6 4.6,-25.6 Z' : 'M-4.4,-25 Q-7,-28.6 -5,-33 Q-3.6,-28.8 -2,-26.8 Z M4.4,-25 Q7,-28.6 5,-33 Q3.6,-28.8 2,-26.8 Z', 1); ctx.restore(); }
+  ctx.save(); if (g > 0 && dem) ctx.fillStyle = 'rgb(255,' + Math.round(255 - g * 130) + ',' + Math.round(255 - g * 190) + ')'; else if (g > 0) { const c = Math.round(255 - g * 95); ctx.fillStyle = 'rgb(' + c + ',' + Math.round(255 - g * 35) + ',' + Math.round(255 - g * 150) + ')'; } else if (k.mad > 0) ctx.fillStyle = '#f0a090';
   dot(0, -22, big ? 5.9 : 5.3); ctx.restore();
-  if (big) propCap(clock * (k.push > 0 ? 40 : 14));
+  if (big) { propCap(clock * (k.push > 0 || chg ? 40 : 14)); if (dem) for (let i = 0; i < 3; i++) flame((i - 1) * 3.6, -28 - (i === 1 ? 2.4 : 0), chg ? 1.15 : 0.75, i); }
   else if (ty === 14) { ctx.save(); ctx.fillStyle = INK; pth(away ? 'M-5.4,-19 Q-6,-28.4 0,-28.2 Q6,-28.4 5.4,-19 Z' : 'M-5.5,-21.6 Q-6,-28.4 0,-28.2 Q6,-28.4 5.5,-21.6 L4.6,-24.6 Q0,-24 -3,-26.4 L-4.6,-24 Z', 1); ctx.restore(); }
   else hair(hairOf(k), sn, away);
   ctx.lineWidth = T_;
@@ -2390,12 +2430,14 @@ function drawKidY(k) {
   else if (ty === 14) { dot(-2.2, -22, 2); dot(2.2, -22, 2); line(-0.3, -22, 0.3, -22); ctx.save(); ctx.fillStyle = '#4aa88f'; pth('M-0.7,-23 L0.7,-23 L0.7,-21 L-0.7,-21 Z', 1); ctx.restore(); eyes(-22, 0.6); pth(nice ? 'M-2,-18.8 Q0,-17 2,-18.8' : 'M-2,-18.4 L1.4,-18.8 M-0.6,-18.6 l0,0.9 l1,0 l0,-1'); }
   else if (big) { eyes(-21.8, 0.7); if (!nice) pth('M-3.6,-23.4 L-1,-22.8 M3.6,-23.4 L1,-22.8'); pth(nice ? 'M-2.4,-19.4 Q0,-17.2 2.4,-19.4' : 'M-2.2,-18.6 Q0,-19.8 2.2,-18.6'); pth('M-4.6,-19.8 q0.9,0.9 1.8,0 M4.6,-19.8 q-0.9,0.9 -1.8,0'); }
   else if (nice) { eyes(-22.4, 0.6); pth('M-2.2,-20 Q0,-17.8 2.2,-20'); }
+  else if (dem) { pth('M-3.6,-24.4 L-0.9,-23 M3.6,-24.4 L0.9,-23'); eyes(-22, 0.7); if (g < 0.6) pth('M-1.8,-18.8 q0.6,-0.8 1.2,0 t1.2,0 t1.2,0'); else flame(0, -17.6, 0.5 + g * 0.35, 1); }
   else { pth('M-3,-23 L-1.2,-22.2 L-3,-21.4 M3,-23 L1.2,-22.2 L3,-21.4 M-3.2,-24.4 L-1,-25 M3.2,-24.4 L1,-25'); if (g < 0.6) pth('M-1.8,-18.8 q0.6,-0.8 1.2,0 t1.2,0 t1.2,0'); else { ctx.save(); const c = Math.round(255 - g * 95); ctx.fillStyle = 'rgb(' + c + ',' + Math.round(255 - g * 35) + ',' + Math.round(255 - g * 150) + ')'; const pf = 2.3 + Math.sin(clock * 18) * 0.3; dot(-3.4, -19.2, pf); dot(3.4, -19.2, pf); ctx.restore(); ctx.lineWidth = B; line(4, -16, 6.4, -15); line(6.4, -15, 1, -18.6); dot(0.4, -18.8, 1.3); ctx.lineWidth = T_; pth('M7.6,-27 q1.4,2 0,2.8 q-1.4,-0.8 0,-2.8 M-7.6,-24 q1.4,2 0,2.8 q-1.4,-0.8 0,-2.8'); } }
   if (k.stun > 0) for (let i = 0; i < 3; i++) { const a = clock * 5 + i * 2.1, x = Math.cos(a) * 7, y = -36 + Math.sin(a) * 2; line(x - 1.6, y, x + 1.6, y); line(x, y - 1.6, x, y + 1.6); }
   ctx.restore();
 }
 function drawThing2(o) {
   if (o.t === 'launch') return drawLaunch(o);
+  if (o.t === 'circle') return;
   if (o.t === 'bowl') {
     const q = proj(o.x, o.y, 0); if (!q) return; shadow(q.x, q.y, 6 * q.s);
     if (o.boot) { ctx.save(); ctx.translate(q.x, q.y - 8 * q.s); ctx.rotate(o.l * 9); ctx.scale(q.s * 1.4, q.s * 1.4); ctx.lineWidth = lw(q.s) / q.s / 1.4; ctx.fillStyle = INK; pth('M-4,-9 L2,-9 L2,-1 L9,-1 L9,5 L-4,5 Z', 1); ctx.strokeStyle = '#fff'; line(-3, -5, 1, -5); line(-3, -2, 1, -2); ctx.restore(); return; }
@@ -2570,10 +2612,16 @@ function drawWorld() {
   }
   for (const u of puddles) {
     ctx.save(); ctx.globalAlpha = Math.min(1, u.l); ctx.lineWidth = 0.8;
+    if (u.v === 2) {
+      area(circ(u.x, u.y, 17), '#f7b267', true);
+      for (let i = 0; i < 6; i++) { const a = i * 2.4 + u.x, q = proj(u.x + Math.cos(a) * (3 + i * 2.1), u.y + Math.sin(a) * (3 + i * 2.1), 0); if (q) { ctx.save(); ctx.translate(q.x, q.y); ctx.scale(q.s, q.s); ctx.lineWidth = lw(q.s) / q.s * 0.8; flame(0, 0, 0.9 + (i % 3) * 0.25, i); ctx.restore(); } }
+      ctx.restore(); continue;
+    }
     if (u.v) { area(circ(u.x, u.y, 24), '#b4cf6a', true); for (let i = 0; i < 5; i++) { const q = proj(u.x + Math.cos(i * 2.4 + u.x) * (5 + i * 3), u.y + Math.sin(i * 2.4 + u.x) * (5 + i * 3), 0); if (q) { ctx.beginPath(); ctx.ellipse(q.x, q.y, 1.9 * q.s, 1 * q.s, 0, 0, 6.3); ctx.stroke(); } } ctx.restore(); continue; }
     pool(u.x, u.y, 34, 0.08, 24); ctx.lineWidth = 0.6; for (let i = 0; i < 3; i++) ripple(u.x, u.y, 12 + i * 5, i * 2.1, i * 2.1 + 0.9);
     ctx.restore();
   }
+  if (!serene) for (const o of things) if (o.t === 'circle') drawCircle(o);
   if (!serene) drawPaths();
   for (const c of coins) {
     const q = proj(c.x, c.y, 0); if (!q) continue;

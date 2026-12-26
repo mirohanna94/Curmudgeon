@@ -1,7 +1,7 @@
 {
   "name": "Curmudgeon",
   "short_name": "Curmudgeon",
-  "description": "An old man, a park, some children.",
+  "description": "It’s time to go to the park",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

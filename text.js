@@ -212,7 +212,7 @@ const TXT = {
   'g.lionel.modtext': "The goths only read the obituaries, so they give him theirs. It's two years' worth, and heavy. Lionel recognises some of the names. He now swats both sides at once, and harder.",
 
   // ----- cards and screens -----
-  'title.sub': 'some old people, a park, some children',
+  'title.sub': 'It’s time to go to the park',
   'pause': 'They stop for a moment.',
   'book.title': 'The grudge book',
   'book.skin': 'Thicker skin: the children wear them down more slowly',

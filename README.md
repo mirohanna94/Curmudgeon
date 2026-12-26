@@ -1,6 +1,6 @@
 # Curmudgeon
 
-An old man, a park, some children. A small ink-drawn phone game.
+It’s time to go to the park. A small ink-drawn phone game.
 
 The whole game is `index.html`: one canvas, no build step, no dependencies.
 

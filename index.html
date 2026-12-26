@@ -34,7 +34,7 @@ html.night canvas{filter:invert(1) hue-rotate(180deg)}
 <script src="text.js"></script>
 <script>
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const BUILD = 'build 2026-12-25 00:02';
+const BUILD = 'build 2026-12-25 22:44';
 const TOUCH = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
 const INK = '#111', LW = 1.1, TOP = -220, BOT = 140;
 let W, H, S, VW, VH, dpr;
@@ -185,6 +185,8 @@ function sfx(name, a) {
     case 'thud': tone('sine', 150, 70, 0.14, 0.3); hiss(500, 200, 1, 0.05, 0.1); break;
     case 'swat': hiss(700, 2600, 1.6, 0.1, 0.16); break;
     case 'paper': hiss(2600, 900, 0.9, 0.05, 0.2); tone('triangle', 330, 190, 0.045, 0.12); break;
+    case 'twang': tone('triangle', 240, 520, 0.05, 0.2); tone('triangle', 500, 210, 0.16, 0.14, 0.05); break;
+    case 'sick': tone('sawtooth', 150, 70, 0.4, 0.14); hiss(500, 1100, 1.4, 0.45, 0.24, 0.12); for (let i = 0; i < 4; i++) tone('sine', 260 - i * 30, 120, 0.06, 0.12, 0.35 + i * 0.08); break;
     case 'hook': tone('triangle', 280, 760, 0.1, 0.13); hiss(1800, 3600, 2, 0.07, 0.07); break;
     case 'clang': for (const [f, v, d] of [[523, 0.16, 0.9], [1318, 0.1, 0.7], [1971, 0.07, 0.5], [2793, 0.04, 0.35]]) tone('sine', f, f * 0.995, d, v); tone('sine', 95, 45, 0.3, 0.5); hiss(900, 300, 0.8, 0.08, 0.2); break;
     case 'bowl': tone('triangle', 210, 150, 0.09, 0.2); for (let i = 1; i < 6; i++) tone('sine', 120, 100, 0.05, 0.05, i * 0.07); break;
@@ -434,12 +436,12 @@ function applySnap(m) {
   for (const a of m.k) {
     let k = byId.get(a[0]);
     if (!k) { k = { id: a[0], x: a[3], y: a[4], ph: Math.random() * 6, an: 0 }; byId.set(a[0], k); kids.push(k); }
-    k.type = a[1]; k.tier = a[2]; k.mum = a[0] % 2 === 0; k.tx = a[3]; k.ty = a[4]; k.stun = a[5] ? 1 : 0; k.cling = !!a[6]; if (a[7] && !(k.an > 0)) k.an = 0.3; k.wait = a[8] ? 1 : 0; seen.add(a[0]);
+    k.type = a[1]; k.tier = a[2]; k.mum = a[0] % 2 === 0; k.tx = a[3]; k.ty = a[4]; k.stun = a[5] ? 1 : 0; k.cling = !!a[6]; if (a[7] && !(k.an > 0)) k.an = 0.3; k.wait = a[8] ? 1 : 0; k.q = a[9] || 0; k.mad = a[10] ? 1 : 0; seen.add(a[0]);
   }
   for (const k of kids) if (!seen.has(k.id)) { k.gone = true; byId.delete(k.id); }
   kids = kids.filter(k => !k.gone);
   balls = m.b.map(a => ({ x: a[0], y: a[1], vx: a[2], vy: a[3], r: a[4], friendly: !!a[5], life: 1, dmg: 0 }));
-  puddles = m.u.map(a => ({ x: a[0], y: a[1], l: a[2] }));
+  puddles = m.u.map(a => ({ x: a[0], y: a[1], l: a[2], v: a[3] }));
   things = m.th; t = m.g.t;
   const d = m.g.dmg - duo.dmg; if (d > 0) { G.hp -= d; G.m[0].hurt = 0.2; } duo.dmg = m.g.dmg; G.slow = m.g.slow;
   while (duo.lvl < m.g.lvl) { duo.lvl++; lvl++; pendLv++; }
@@ -481,15 +483,15 @@ function netTick(dt) {
   for (const m of G2.m) { m.x += (m.tx - m.x) * f; m.y += (m.ty - m.y) * f; m.mv = m.mvT || 0; if (m.mv) m.walk += dt; }
   if (clock - duo.last > 5) {
     const who = nameOf(duo.a, duo.b);
-    if (!duo.host) { for (const k of kids) { Object.assign(k, { spd: 90, at: 0.5, st: 2, hp: k.tier === 2 ? 2 : 1, cling: false }); kidSeq = Math.max(kidSeq, k.id); } balls = []; things = []; }
+    if (!duo.host) { for (const k of kids) { Object.assign(k, { mad: 0, job: null, spd: 90, at: 0.5, st: 2, hp: k.tier === 2 ? 2 : 1, cling: false }); kidSeq = Math.max(kidSeq, k.id); } balls = []; things = []; }
     endDuo(); say('They have lost sight of ' + who + '. They walk on.'); return;
   }
   if (duo.host && (snapT -= dt) <= 0) {
     snapT = 0.1;
     net.send(duo.chan, { t: 'snap', h: packGang(G), hp: r1(G.hp),
-      k: kids.map(k => [k.id, k.type, k.tier, r1(k.x), r1(k.y), k.stun > 0 ? 1 : 0, k.cling ? 1 : 0, k.an > 0 ? 1 : 0, k.wait > 0 ? 1 : 0]),
+      k: kids.map(k => [k.id, k.type, k.tier, r1(k.x), r1(k.y), k.stun > 0 ? 1 : 0, k.cling ? 1 : 0, k.an > 0 ? 1 : 0, k.wait > 0 ? 1 : 0, r2(k.q || 0), k.mad > 0 ? 1 : 0]),
       b: balls.map(b => [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), b.r, b.friendly ? 1 : 0]),
-      u: puddles.map(u => [r1(u.x), r1(u.y), Math.round(u.l * 10) / 10]),
+      u: puddles.map(u => [r1(u.x), r1(u.y), Math.round(u.l * 10) / 10, u.v ? 1 : 0]),
       th: things.map(o => ({ ...flat(o), nx: o.k ? r1(o.k.x) : null, ny: o.k ? r1(o.k.y) : null })), g: { dmg: r1(duo.dmg), slow: G2.slow || 1, lvl, t: r1(t) }, ev: evs.splice(0) });
   }
   if (!duo.host && (gT -= dt) <= 0) { gT = 0.08; net.send(duo.chan, { t: 'g', m: packGang(G), cd: G.cdMul * (G.coffee > 0 ? 0.5 : 1), up: META.up, hp: r1(G.hp) }); }
@@ -540,7 +542,7 @@ const RS = [[0,1],[1,2],[0,2],[1,3],[3,4],[1,5],[5,6],[2,7],[7,8],[2,9],[9,10]];
 const RL = RS.map(([a, b]) => Math.hypot(RP[a][0] - RP[b][0], RP[a][2] - RP[b][2]));
 const RH = 1 / 120;
 let st = 'title', kids, bodies, balls, coins, puffs, t, spawnT;
-let things = [], toast = null, mutter = '', puddles = [], rile = 0, keeper = null, keeperT = 14;
+let told = {}, things = [], toast = null, mutter = '', puddles = [], rile = 0, keeper = null, keeperT = 14;
 let money, ko, benchN, prices, near, modalText, modalT = 0, btns = [], xp, lvl, choice = null, shopV = null, overLine = '', overWhy = '', stage = 0;
 let joy = null, teeth = 0, spent = 0, bought = 0, eventT = 30, bigT = 10, keepT = 0, closed = false;
 const CLOSING = 900;
@@ -561,7 +563,7 @@ function reset() {
   kids = []; flyers = []; rags = []; drops = []; shouts = []; bolts = []; shoutT = 2; bodies = []; balls = []; coins = []; puffs = [];
   t = 0; spawnT = 2; xp = 0; lvl = 0; choice = null; stage = 0;
   money = lv('purse') * 5; ko = 0; benchN = 0; prices = { dogs: 10, ticket: 5, ram: 20, gear: 35, coffee: 15, insoles: 30, magnet: 20, rub: 12, candy: 12, cake: 12 }; near = null; teeth = 0; spent = 0; bought = 0; eventT = 30; bigT = 10; keepT = 0; closed = false;
-  things = []; puddles = []; rile = 0; keeper = null; keeperT = 14; toast = null;
+  told = {}; things = []; puddles = []; rile = 0; keeper = null; keeperT = 14; toast = null;
 }
 reset();
 
@@ -569,7 +571,8 @@ reset();
 // How many children there are at least, minute by minute. Bonk them faster and they are simply replaced faster.
 const FLOOR = [5, 11, 24, 42, 60, 80, 100, 120, 140, 160, 180, 200];
 const FEATURE = [0, 3, 11, 10, 5, 12, 1, 6, 4, 2];
-// 8 is a parent and 9 a groundskeeper; 10 yells from a little way off, 11 kicks shins and runs, 12 is on a pogo stick, 13 goes to fetch a parent
+// 8 is a parent and 9 a groundskeeper; 10 yells from a little way off, 11 kicks shins and runs, 12 is on a pogo stick, 13 goes to fetch a parent,
+// 14 builds launchers and lets them do the work, 15 is big and takes the first bonk standing, 16 is about to be sick
 const isBig = ty => ty === 8 || ty === 9;
 const hopZ = k => k.type === 12 ? Math.abs(Math.sin((k.nice ? clock * 3 : t * 4.5) + k.ph)) * (k.nice ? 9 : 24) : 0;
 const KIDCAP = 240;
@@ -581,7 +584,11 @@ function spawn(L, at, force) {
   if (Math.abs(k.x) > HALF - 20 || Math.abs(k.y) > HALF - 20 || Math.hypot(k.x, k.y) < POND + 20) return null;
   const p2 = Math.max(0, Math.min(0.7, (t - 170) / 240)), p1 = Math.max(0, Math.min(0.6, (t - 55) / 110)), tr = rand();
   k.tier = tr < p2 ? 2 : tr < p2 + p1 ? 1 : 0;
-  if (force != null) k.type = force;
+  // these three turn up whatever the hour, a few at a time
+  const some = (ty, after, odds, most) => force == null && t > after && rand() < odds && kids.reduce((n, o) => n + (o.type === ty), 0) < most;
+  const odd = some(14, 70, 0.04, 2 + Math.floor(min / 3)) ? 14 : some(16, 55, 0.03, 2) ? 16 : some(15, 35, 0.07, 6 + min) ? 15 : 0;
+  if (odd) { k.type = odd; k.tier = 0; }
+  else if (force != null) k.type = force;
   else if (!k.tier) {
     // 1 soccer, 2 tennis, 3 scooter, 4 water balloons, 5 toddlers (a pack), 6 rich kid. Each minute has one kind there is a lot of.
     const q = rand(), f = FEATURE[min % FEATURE.length];
@@ -604,11 +611,18 @@ function spawn(L, at, force) {
   if (rile > 0) k.spd *= 1.35;
   if (k.type === 6) k.spd = 56 + Math.min(40, t / 14);
   if (k.type === 5) k.spd = 96 + Math.min(50, t / 12);
+  if (k.type === 15) k.spd = 40 + Math.min(34, t / 15);
+  if (k.type === 16) k.spd = 52 + Math.min(26, t / 16);
   kids.push(k);
   if (k.type === 5 && force == null) for (let i = 0; i < 4; i++) kids.push({ ...k, id: ++kidSeq, ph: rand() * 6, x: k.x + rand() * 50 - 25, y: k.y + rand() * 50 - 25 });
   return k;
 }
 // things that happen on top of the steady crowd: a line holding hands, a ring closing in, a party arriving all at once
+function beSick(k, ux, uy) {
+  const x = k.x + ux * 16, y = k.y + uy * 16; puddles.push({ x, y, l: 12, v: 1 }); sfx('sick'); k.an = 0.3; k.type = 0; k.q = 0; k.st = 2; k.stun = 0.8; // and then he feels much better
+  let n = 0; for (const o of kids) if (o !== k && !o.dead && !isBig(o.type) && o.type !== 16 && Math.hypot(o.x - x, o.y - y) < 150) { if (!(o.mad > 0)) o.spd *= 1.45; o.mad = 9; if (n++ < 2) shouts.push({ k: o, x: o.x, y: o.y, text: pick('shout.disgust'), l: 2, z: 36 }); }
+  say(T('event.puke'));
+}
 function kidEvent(L) {
   const min = Math.floor(heat()), n = Math.min(60, 12 + min * 5), kind = ['wall', 'ring', 'pack'][Math.floor(rand() * 3)], fa = Math.atan2(L.fy, L.fx);
   if (kids.length + n > KIDCAP + 40) return;
@@ -631,8 +645,13 @@ function spawnBig(L, type) {
   kids.push(k);
 }
 
+// the big kid: the first bonk, whatever it is, only sends him back a few steps
+function shove(k, dx, dy) {
+  if (k.type !== 15 || k.shoved || k.spd == null) return false;
+  k.shoved = true; k.hook = false; k.stun = 0; k.dazed = false; k.push = 0.32; k.px = dx; k.py = dy; k.an = 0.3; sfx('thud'); puffs.push({ x: k.x, y: k.y, l: 0.18 }); shake = 0.08; return true;
+}
 function hit(k, dx, dy, pw, style) {
-  if (k.dead) return;
+  if (k.dead || shove(k, dx, dy)) return;
   if (k.hp > 1 && !k.dazed) { sfx('thud'); k.hp--; k.x += dx * 36; k.y += dy * 36; k.an = 0.3; puffs.push({ x: k.x, y: k.y, l: 0.18 }); shake = 0.06; return; }
   knock(k, dx, dy, pw, false, style);
 }
@@ -873,6 +892,15 @@ function updateThings(dt) {
       o.a += dt * 1.5; o.x = o.sx + (o.tx - o.sx) * o.a; o.y = o.sy + (o.ty - o.sy) * o.a;
       if (o.a >= 1) { o.done = true; sfx('cake'); shake = 0.25; hitStop = 0.08; puffs.push({ x: o.tx, y: o.ty, l: 0.18 }); for (const k of kids) { const ex = k.x - o.tx, ey = k.y - o.ty, e = Math.hypot(ex, ey) || 1; if (!k.dead && e < 80) { k.hp = 1; hit(k, ex / e, ey / e, 1.7); } } things.push({ t: 'ringfx', x: o.tx, y: o.ty, r: 80, l: 0.24 }); }
     } else if (o.t === 'ringfx') { if ((o.l -= dt) <= 0) o.done = true;
+    } else if (o.t === 'launch') {
+      if (o.a > 0) o.a -= dt;
+      const own = kids.find(k => k.id === o.by && !k.dead); let near_ = null, nd = 1e9;
+      for (const g of allGangs()) for (const m of g.m) { const e = Math.hypot(m.x - o.x, m.y - o.y); if (e < nd) { nd = e; near_ = m; } }
+      // it comes apart when its maker is bonked, when one of them treads on it, or when it has had its day
+      if (!own || nd < 17 || (o.b >= 1 && (o.l -= dt) <= 0)) { o.done = true; puffs.push({ x: o.x, y: o.y, l: 0.18 }); sfx('thud'); continue; }
+      if (o.b < 1) continue;
+      let da = Math.atan2(near_.y - o.y, near_.x - o.x) - o.f; da = Math.atan2(Math.sin(da), Math.cos(da)); o.f += da * Math.min(1, dt * 3);
+      if ((o.cd -= dt) <= 0 && nd < 360) { o.cd = 2.3; o.a = 0.3; sfx('twang'); balls.push({ x: o.x + Math.cos(o.f) * 8, y: o.y + Math.sin(o.f) * 8, vx: Math.cos(o.f) * 215, vy: Math.sin(o.f) * 215, r: 2.6, dmg: 5, life: 1.8 }); }
     } else if (o.t === 'balloon') {
       o.a += dt * 1.15; o.x = o.sx + (o.tx - o.sx) * o.a; o.y = o.sy + (o.ty - o.sy) * o.a;
       if (o.a >= 1) {
@@ -890,6 +918,7 @@ function updateThings(dt) {
 
 function knock(k, dx, dy, pw, flatFly, style) {
   if (k.dead) return;
+  if (k.type === 15 && !k.shoved && k.spd != null) { const m = p, ex = k.x - m.x, ey = k.y - m.y, e = Math.hypot(ex, ey) || 1; shove(k, ex / e, ey / e); return; }
   if (isBig(k.type) && --k.php > 0) { k.hp = 1; k.stun = 0; k.dazed = false; k.hook = false; if (k.type === 8) { k.x += dx * 14; k.y += dy * 14; } k.an = 0.3; sfx('thud'); puffs.push({ x: k.x, y: k.y, l: 0.14 }); return; }
   k.dead = true; k.hook = false; ko++; sfx('bonk');
   const guest = duo && !duo.host;
@@ -904,7 +933,7 @@ function knock(k, dx, dy, pw, flatFly, style) {
   else if (fall === 'pop') { sp *= 0.25; vz = 430 + rand() * 80; bn = 0.3; }
   else if (fall === 'bounce') { vz = 300; bn = 0.74; fr = 0.95; max = 5; }
   else if (fall === 'mary') { sp = 620 + rand() * 160; vz = 400 + rand() * 80; bn = 0.55; fr = 0.93; max = 7; spin = 0.6; }
-  const P = new Float32Array(33), Q = new Float32Array(33), sc = k.type === 5 ? 0.62 : k.type === 8 ? 1.35 : 1, z0 = k.type === 7 ? 26 : 0;
+  const P = new Float32Array(33), Q = new Float32Array(33), sc = k.type === 5 ? 0.62 : k.type === 8 ? 1.35 : k.type === 15 ? 1.25 : 1, z0 = k.type === 7 ? 26 : 0;
   for (let i = 0; i < 11; i++) {
     const r = RP[i], f = 0.55 + 0.9 * r[2] / 22, tw = spin * (r[2] / 11 - 1);
     if (fall === 'pan') { // flat as a pancake, where it stood
@@ -918,6 +947,7 @@ function knock(k, dx, dy, pw, flatFly, style) {
   }
   if (fall === 'pan') { fr = 0.9; max = 1.2; }
   rags.push({ P, Q, age: 0, still: 0, pw: fall === 'pan' ? 0 : pw, fr, bn, max, lump: rand() < 0.4, tier: k.tier, sc, cash: k.type === 6 ? 10 + Math.floor(rand() * 6) : 0, kite: k.type === 7, kt: k.type, id: k.id, mum: k.mum });
+  if (k.type === 15) flyers.push({ kind: 'prop', x: k.x, y: k.y, z: 34, vx: dx * sp * 0.3, vy: dy * sp * 0.3, vz: 380, rot: 0 });
   if (k.type === 3) flyers.push({ kind: 'scoot', x: k.x, y: k.y, z: 6, vx: dx * sp * 0.7 + rand() * 60 - 30, vy: dy * sp * 0.7 + rand() * 60 - 30, vz: 200 + rand() * 100, rot: 0 });
   if (rand() < 0.3) flyers.push({ x: k.x, y: k.y, z: 10, vx: dx * sp * 0.5 + rand() * 80 - 40, vy: rand() * 80 - 40, vz: 260 + rand() * 120, rot: 0 });
   if (rand() < 0.3) drops.push({ x: k.x, y: k.y, z: 16, vx: dx * sp * 0.45 + rand() * 120 - 60, vy: dy * sp * 0.45 + rand() * 120 - 60, vz: 230 + rand() * 130 });
@@ -1125,7 +1155,7 @@ function tickShouts(dt) {
   if (shoutT <= 0) {
     const big = kids.filter(k => isBig(k.type) && Math.hypot(k.x - p.x, k.y - p.y) < 340 && dep(k.x, k.y) > 140), c = big.length && rand() < 0.5 ? big : kids.filter(k => Math.hypot(k.x - p.x, k.y - p.y) < 340 && dep(k.x, k.y) > 140);
     if (c.length) {
-      const k = c[Math.floor(rand() * c.length)], L = TA(k.type === 8 ? 'shout.parent' : k.type === 9 ? 'shout.keeper' : k.type === 10 ? 'shout.yeller' : k.type === 13 ? 'shout.tattle' : k.type === 7 ? 'shout.flying' : k.type === 6 ? 'shout.rich' : k.type === 5 ? 'shout.toddler' : k.tier === 2 ? 'shout.horned' : k.tier === 1 ? 'shout.feral' : 'shout.normal');
+      const k = c[Math.floor(rand() * c.length)], L = TA(k.type === 8 ? 'shout.parent' : k.type === 9 ? 'shout.keeper' : k.type === 10 ? 'shout.yeller' : k.type === 14 ? 'shout.nerd' : k.type === 15 ? 'shout.big' : k.type === 16 ? 'shout.sick' : k.type === 13 ? 'shout.tattle' : k.type === 7 ? 'shout.flying' : k.type === 6 ? 'shout.rich' : k.type === 5 ? 'shout.toddler' : k.tier === 2 ? 'shout.horned' : k.tier === 1 ? 'shout.feral' : 'shout.normal');
       // lines about a lady are only shouted at the ladies, and lines about a man only at the men
       let who = G.m[0], bd = 1e9; for (const g of allGangs()) for (const m of g.m) { const d = Math.hypot(m.x - k.x, m.y - k.y); if (d < bd) { bd = d; who = m; } }
       const lady = LADIES.includes(GZ[who.g].id), ok = L.filter(q => lady ? !MANLY.test(q) : !LADYLY.test(q)), L2 = ok.length ? ok : L;
@@ -1208,6 +1238,8 @@ function update(dt) {
     const g = m.G, dx = m.x - k.x, dy = m.y - k.y, d = Math.hypot(dx, dy) || 1;
     if (d > 1100 && !k.hook) { k.gone = true; continue; }
     if (k.an > 0) k.an -= dt;
+    if (k.mad > 0 && (k.mad -= dt) <= 0) k.spd /= 1.45;
+    if (k.push > 0) { k.push -= dt; k.x += k.px * 230 * dt; k.y += k.py * 230 * dt; continue; }
     if (k.stun > 0) { k.stun -= dt; continue; }
     k.bored = false;
     if (g.rub > 0 && d < 58 && !isBig(k.type)) { k.x -= dx / d * 64; k.y -= dy / d * 64; k.stun = 1.3; k.cling = false; k.an = 0.3; puffs.push({ x: k.x, y: k.y, l: 0.12 }); continue; }
@@ -1249,10 +1281,32 @@ function update(dt) {
       // has a look, then goes to tell
       if (!k.tell) { k.x += dx / d * k.spd * dt; k.y += dy / d * k.spd * dt; if (d < 150) { k.tell = true; k.t0 = 0; shouts.push({ k, x: k.x, y: k.y, text: pick('shout.tattle'), l: 2.4 }); } }
       else { k.t0 += dt; k.x -= dx / d * 118 * dt; k.y -= dy / d * 118 * dt; if (d > 400 || k.t0 > 9) { k.gone = true; if (kids.filter(o => o.type === 8).length < 4) { spawnBig(m, 8); say(T('event.tell')); } continue; } }
+    } else if (k.type === 14) {
+      // stops well out of reach, kneels down and builds; then a few steps to one side and builds another
+      if (k.job && k.job.done) { k.job = null; k.wait = 0; }
+      if (k.job) { k.job.b += dt / 3.6; if (k.job.b >= 1) { k.job.b = 1; k.job = null; k.wait = 0; k.step = 1.1; k.sd = rand() < 0.5 ? 1 : -1; } }
+      else if (k.step > 0) { k.step -= dt; k.x += -dy / d * k.sd * k.spd * dt; k.y += dx / d * k.sd * k.spd * dt; }
+      else if (d > 225) { k.x += dx / d * k.spd * dt; k.y += dy / d * k.spd * dt; }
+      else if (d < 120) { k.x -= dx / d * k.spd * 0.8 * dt; k.y -= dy / d * k.spd * 0.8 * dt; }
+      else {
+        const all = things.filter(o => o.t === 'launch');
+        if (all.length < 8 && all.filter(o => o.by === k.id).length < 2) {
+          k.job = { t: 'launch', by: k.id, x: k.x + dx / d * 13, y: k.y + dy / d * 13, b: 0, cd: 0.8, a: 0, l: 22, f: Math.atan2(dy, dx) }; things.push(k.job); k.wait = 1;
+          if (!told.nerd) { told.nerd = 1; say(T('event.nerd')); }
+        }
+      }
+    } else if (k.type === 15) {
+      if (d > 17) { k.x += dx / d * k.spd * dt; k.y += dy / d * k.spd * dt; }
+      if (d < 22) { k.at -= dt; if (k.at <= 0) { g.hp -= 7; k.at = 1.1; m.hurt = 0.2; k.an = 0.25; shake = 0.08; } }
+    } else if (k.type === 16) {
+      // wanders in, getting greener. Bonked in time, nothing happens. Otherwise everyone near him has something new to be angry about.
+      const v = k.spd * (0.75 + Math.sin(t * 2 + k.ph) * 0.35); if (d > 62) { k.x += (dx / d - dy / d * Math.sin(t * 1.3 + k.ph) * 0.6) * v * dt; k.y += (dy / d + dx / d * Math.sin(t * 1.3 + k.ph) * 0.6) * v * dt; }
+      if (d < 270) { k.q = (k.q || 0) + dt / 6.5; if (!told.sick) { told.sick = 1; say(T('event.sick')); } }
+      if (k.q >= 1) beSick(k, dx / d, dy / d);
     } else if (k.type === 0 || k.type === 6) {
       if (d > 14) { k.x += dx / d * k.spd * dt; k.y += dy / d * k.spd * dt; }
       if (d >= 18) k.at = Math.max(k.at, 0.45); else if (k.at > 0.4) k.an = 0.3;
-      if (d < 18) { k.at -= dt; if (k.at <= 0) { g.hp -= 3 + k.tier + (rile > 0 ? 2 : 0); k.at = 0.9; m.hurt = 0.2; k.an = 0.25; } }
+      if (d < 18) { k.at -= dt; if (k.at <= 0) { g.hp -= 3 + k.tier + (rile > 0 ? 2 : 0) + (k.mad > 0 ? 3 : 0); k.at = 0.9; m.hurt = 0.2; k.an = 0.25; } }
     } else {
       const mv = d > 190 ? 1 : d < 130 ? -0.7 : 0;
       k.x += dx / d * k.spd * mv * dt; k.y += dy / d * k.spd * mv * dt;
@@ -1834,6 +1888,7 @@ function drawKidX(k) {
 }
 
 function drawKid(k) {
+  if (k.type >= 14) return drawKidY(k);
   if (k.type >= 3 && k.type < 8) return drawKidX(k);
   const q = proj(k.x, k.y, 0); if (!q) return;
   const hz = hopZ(k); shadow(q.x, q.y, (7 - hz * 0.12) * q.s);
@@ -1869,7 +1924,8 @@ function drawKid(k) {
     ctx.beginPath(); ctx.moveTo(-3, -8.6); ctx.quadraticCurveTo(-9, -6 + tw, -10, -12 + tw); ctx.stroke();
     ctx.save(); ctx.fillStyle = INK; ctx.beginPath(); ctx.moveTo(-10, -15.4 + tw); ctx.lineTo(-11.8, -11.6 + tw); ctx.lineTo(-8.2, -11.6 + tw); ctx.closePath(); ctx.fill(); ctx.restore();
   }
-  dot(0, -22, 5.3);
+  ctx.save(); if (k.mad > 0) ctx.fillStyle = '#f0a090'; dot(0, -22, 5.3); ctx.restore();
+  if (k.mad > 0 && !nice) { const u = clock * 3 % 1; ctx.lineWidth = T; for (const d of [-1, 1]) pth('M' + d * 7 + ',' + (-26 - u * 4) + ' q' + d * 2 + ',-1.6 0,-3.2 q' + -d * 2 + ',-1.6 0,-3.2'); ctx.lineWidth = B; }
   if (k.tier === 2) { ctx.save(); ctx.fillStyle = INK; pth('M-4.4,-25 Q-7,-28.6 -5,-32 Q-3.6,-28.8 -2,-26.8 Z M4.4,-25 Q7,-28.6 5,-32 Q3.6,-28.8 2,-26.8 Z', 1); ctx.restore(); }
   else if (!k.tier) hair(hairOf(k), sn, away);
   else { const hs = k.tier === 1 ? 1.9 : 1; for (let i = -2; i <= 2; i++) line(i * 1.8, -26.6 + Math.abs(i) * 0.5, i * 2.5 * (hs > 1 ? 1.3 : 1) + (hs > 1 ? Math.sin(run + i) : 0), -26.6 - (3.4 + Math.abs(sn) * 1.2) * hs + Math.abs(i) * 0.7); }
@@ -1913,6 +1969,7 @@ function drawRag(P, withShadow, lump, tier, off, sc, who) {
   let nx = -(q[5] - q[3]), ny = q[4] - q[2]; const d = Math.hypot(nx, ny) || 1; nx = nx / d * 4 * s; ny = ny / d * 4 * s;
   ctx.beginPath(); ctx.moveTo(q[2] + nx, q[3] + ny); ctx.lineTo(q[4] + nx, q[5] + ny); ctx.lineTo(q[4] - nx, q[5] - ny); ctx.lineTo(q[2] - nx, q[3] - ny); ctx.closePath();
   ctx.fill(); ctx.stroke();
+  if (who && who.kt === 15) { ctx.beginPath(); ctx.ellipse((q[2] + q[4]) / 2, (q[3] + q[5]) / 2, 5.4 * s, 7.4 * s, Math.atan2(q[5] - q[3], q[4] - q[2]) - 1.5708, 0, 6.3); ctx.fill(); ctx.stroke(); }
   ctx.beginPath(); ctx.arc(q[0], q[1], 5.2 * s, 0, 6.3); ctx.fill(); ctx.stroke();
   let ux = q[0] - q[2], uy = q[1] - q[3]; const ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul;
   if (tier === 2) { ctx.save(); ctx.fillStyle = INK; for (const i of [-1, 1]) { ctx.beginPath(); ctx.moveTo(q[0] + (ux * 4.4 - uy * i * 1.6) * s, q[1] + (uy * 4.4 + ux * i * 1.6) * s); ctx.lineTo(q[0] + (ux * 9.4 - uy * i * 4.4) * s, q[1] + (uy * 9.4 + ux * i * 4.4) * s); ctx.lineTo(q[0] + (ux * 3.4 - uy * i * 3.8) * s, q[1] + (uy * 3.4 + ux * i * 3.8) * s); ctx.closePath(); ctx.fill(); } ctx.restore(); }
@@ -2272,7 +2329,73 @@ function drawKite(x, y) {
   const s = k.s; ctx.lineWidth = lw(s); ctx.beginPath(); ctx.moveTo(k.x, k.y - 9 * s); ctx.lineTo(k.x + 6 * s, k.y); ctx.lineTo(k.x, k.y + 9 * s); ctx.lineTo(k.x - 6 * s, k.y); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.lineWidth = 0.6; line(k.x, k.y - 9 * s, k.x, k.y + 9 * s); line(k.x - 6 * s, k.y, k.x + 6 * s, k.y); ctx.restore();
 }
+// a ruler, two clothes pegs and an elastic band, and something red in the cup
+function drawLaunch(o) {
+  const q = proj(o.x, o.y, 0); if (!q) return; const dir = Math.cos(o.f) * -sY + Math.sin(o.f) * cY >= 0 ? 1 : -1, B = lw(q.s) / q.s, b = o.b, up = o.a > 0 ? 1.25 : 0; shadow(q.x, q.y, 8 * q.s);
+  ctx.save(); ctx.translate(q.x, q.y); ctx.scale(q.s * dir * 1.15, q.s * 1.15); ctx.lineWidth = B;
+  pth('M-9,-2 L9,-2 L9,1 L-9,1 Z', 1);
+  if (b > 0.3) { pth('M1,-2 L4,-11 L6,-11 L9,-2 Z', 1); line(2.6, -6, 7.4, -6); }
+  if (b > 0.6) {
+    ctx.save(); ctx.translate(-5, -3); ctx.rotate(up - 0.35); ctx.fillStyle = '#f2c94c'; pth('M-1.2,0 L-1.2,-15 L1.2,-15 L1.2,0 Z', 1); ctx.fillStyle = '#fff'; pth('M-3.4,-17.4 L3.4,-17.4 L2,-14 L-2,-14 Z', 1);
+    if (b >= 1 && o.cd < 1.5) { ctx.fillStyle = RED_; dot(0, -18.6, 2.6); } ctx.restore();
+    if (b > 0.8) { ctx.lineWidth = B * 0.7; line(5, -11, up ? 2 : -8.4, up ? -10 : -11.5); }
+  }
+  ctx.restore();
+}
+function propCap(sp) { // drawn round a head at (0, -22)
+  ctx.save(); ctx.fillStyle = '#d8442f'; pth('M-5.6,-24 Q-5.4,-30 0,-30 L0,-24 Z', 1); ctx.fillStyle = '#6bb6e0'; pth('M5.6,-24 Q5.4,-30 0,-30 L0,-24 Z', 1); ctx.fillStyle = '#f2c94c'; pth('M-2,-24 Q-1.8,-30 0,-30 Q1.8,-30 2,-24 Z', 1); ctx.restore();
+  line(0, -30, 0, -32.6); const w = 6.4 * Math.cos(sp); ctx.save(); ctx.fillStyle = '#f2c94c'; for (const d of [-1, 1]) { ctx.beginPath(); ctx.ellipse(d * w / 2, -33, Math.max(0.6, Math.abs(w / 2)), 1.2, 0, 0, 6.3); ctx.fill(); ctx.stroke(); } ctx.restore(); dot(0, -33, 0.8);
+}
+function drawProp3(x, y, z, r) { const q = proj(x, y, z); if (!q) return; ctx.save(); ctx.translate(q.x, q.y); ctx.scale(q.s * 1.25, q.s * 1.25); ctx.rotate(z > 0 ? Math.sin(r * 0.3) * 0.4 : 0.25); ctx.translate(0, 24); ctx.lineWidth = lw(q.s) / q.s; propCap(z > 0 ? clock * 40 : 0.4); ctx.restore(); }
+// the builder, the big one and the green one
+function drawKidY(k) {
+  const q = proj(k.x, k.y, 0); if (!q) return;
+  const ty = k.type, nice = k.nice, big = ty === 15, z = big ? 1.25 : 1, build = ty === 14 && k.wait && !nice; shadow(q.x, q.y, (big ? 10 : 7) * q.s);
+  const run = k.stun > 0 || build || k.push > 0 ? k.ph : k.ph + t * (big ? 9 : ty === 16 ? 7 : 13), sn = build ? 0 : Math.sin(run), away = nice ? k.back : dep(k.x, k.y) < dep(p.x, p.y) - 6, B = lw(q.s) / q.s / z, T_ = B * 0.6, an = k.an > 0 ? k.an / 0.3 : 0, g = ty === 16 && !nice ? Math.min(1, k.q || 0) : 0;
+  ctx.save(); ctx.translate(q.x, q.y); ctx.scale((q.x < PMX ? q.s : -q.s) * z, q.s * z); ctx.lineWidth = B;
+  if (k.push > 0) ctx.rotate(-0.25);
+  for (const sd of [-1, 1]) {
+    const lift = Math.max(0, sd * sn), w = big ? 3.2 : 2, kx = sd * (w + 0.4) + lift * sd, fx = sd * (w + 0.6);
+    if (build) { limb(sd * 2, -7, sd * 2 + 4, -4.6, 1.5); limb(sd * 2 + 4, -4.6, sd * 2 - 1, -0.6, 1.3); }
+    else { limb(sd * w, -9.5, kx, -5.4 - lift * 1.6, big ? 2.2 : 1.5); limb(kx, -5.4 - lift * 1.6, fx, -1.2 - lift * 4.2, big ? 1.9 : 1.3); ctx.beginPath(); ctx.ellipse(fx + 0.8, -0.6 - lift * 4.2, 2.6, 1.4, 0, 0, 6.3); ctx.fill(); ctx.stroke(); }
+  }
+  ctx.translate(ty === 16 ? Math.sin(t * 2 + k.ph) * 0.8 : 0, build ? 2.4 : -Math.abs(sn) * 1.2);
+  if (ty === 16) ctx.rotate(0.08 + g * 0.16);
+  if (big) {
+    pth('M-6,-9.8 L6,-9.8 L6.2,-6 L0.7,-6 L0,-7.4 L-0.7,-6 L-6.2,-6 Z', 1);
+    ctx.beginPath(); ctx.ellipse(0, -13, 7.8, 5.2, 0, 0, 6.3); ctx.fill(); ctx.stroke();
+    ctx.lineWidth = T_; for (const y of [-15.4, -13, -10.6]) { const hw = 7.8 * Math.sqrt(Math.max(0, 1 - Math.pow((y + 13) / 5.2, 2))); ctx.beginPath(); ctx.moveTo(-hw, y); ctx.quadraticCurveTo(0, y + 1.4, hw, y); ctx.stroke(); } ctx.lineWidth = B;
+    for (const sd of [-1, 1]) { const a = sn * sd * 1.6, hx = nice ? sd * 9.4 : sd * 10.6 + an * 2, hy = nice ? -9 : -15.4 + a - an * 3; ctx.beginPath(); ctx.moveTo(sd * 6, -16); ctx.lineTo(sd * 9.4, -12.6 + a * 0.5); ctx.lineTo(hx, hy); ctx.stroke(); dot(hx, hy, 1.4); }
+  } else {
+    pth('M-4.2,-9.5 L4.2,-9.5 L4.8,-6.2 L0.6,-6.2 L0,-7.6 L-0.6,-6.2 L-4.8,-6.2 Z', 1); pth('M-4,-17 L4,-17 L4.2,-9.5 L-4.2,-9.5 Z', 1);
+    if (ty === 14) {
+      ctx.save(); ctx.fillStyle = '#4aa88f'; pth(away ? 'M-3.4,-17 L-2,-17 L3.6,-9.5 L2,-9.5 Z M3.4,-17 L2,-17 L-3.6,-9.5 L-2,-9.5 Z' : 'M-3.2,-17 L-1.9,-17 L-1.9,-9.5 L-3.2,-9.5 Z M3.2,-17 L1.9,-17 L1.9,-9.5 L3.2,-9.5 Z', 1); ctx.restore();
+      if (build) { const j = Math.sin(clock * 16) * 1.4; line(4, -15.6, 8, -11); line(8, -11, 12, -8 + j); line(-3.6, -15.6, 3, -10.4); line(3, -10.4, 10, -6.6); dot(10, -6.6, 1.1); ctx.save(); ctx.translate(12, -8 + j); ctx.rotate(0.9 + j * 0.2); pth('M-0.6,0 L-0.6,-5 L-2,-6.4 L-1.6,-8.2 L-0.4,-7 L0.6,-7 L1.6,-8.2 L2,-6.4 L0.6,-5 L0.6,0 Z', 1); ctx.restore(); }
+      else for (const sd of [-1, 1]) { line(sd * 4, -16, sd * 6.2, -12.4); line(sd * 6.2, -12.4, sd * 5.4 + sn, -8.8); dot(sd * 5.4 + sn, -8.8, 1.1); }
+    } else {
+      ctx.lineWidth = T_; line(-4.1, -14, 4.1, -14); ctx.lineWidth = B;
+      // one hand on his stomach and one, towards the end, over his mouth
+      line(-4, -16, -6.6, -12.4); line(-6.6, -12.4, -1.4, -11.4); dot(-1, -11.4, 1.1);
+      if (g < 0.6) { line(4, -16, 6.6, -12.6); line(6.6, -12.6, 1.6, -12); dot(1.4, -12, 1.1); }
+    }
+  }
+  ctx.save(); if (g > 0) { const c = Math.round(255 - g * 95); ctx.fillStyle = 'rgb(' + c + ',' + Math.round(255 - g * 35) + ',' + Math.round(255 - g * 150) + ')'; } else if (k.mad > 0) ctx.fillStyle = '#f0a090';
+  dot(0, -22, big ? 5.9 : 5.3); ctx.restore();
+  if (big) propCap(clock * (k.push > 0 ? 40 : 14));
+  else if (ty === 14) { ctx.save(); ctx.fillStyle = INK; pth(away ? 'M-5.4,-19 Q-6,-28.4 0,-28.2 Q6,-28.4 5.4,-19 Z' : 'M-5.5,-21.6 Q-6,-28.4 0,-28.2 Q6,-28.4 5.5,-21.6 L4.6,-24.6 Q0,-24 -3,-26.4 L-4.6,-24 Z', 1); ctx.restore(); }
+  else hair(hairOf(k), sn, away);
+  ctx.lineWidth = T_;
+  const eyes = (y, r) => { ctx.save(); ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(-1.9, y, r, 0, 6.3); ctx.arc(1.9, y, r, 0, 6.3); ctx.fill(); ctx.restore(); };
+  if (away) pth('M-2,-18.4 L2,-18.4');
+  else if (ty === 14) { dot(-2.2, -22, 2); dot(2.2, -22, 2); line(-0.3, -22, 0.3, -22); ctx.save(); ctx.fillStyle = '#4aa88f'; pth('M-0.7,-23 L0.7,-23 L0.7,-21 L-0.7,-21 Z', 1); ctx.restore(); eyes(-22, 0.6); pth(nice ? 'M-2,-18.8 Q0,-17 2,-18.8' : 'M-2,-18.4 L1.4,-18.8 M-0.6,-18.6 l0,0.9 l1,0 l0,-1'); }
+  else if (big) { eyes(-21.8, 0.7); if (!nice) pth('M-3.6,-23.4 L-1,-22.8 M3.6,-23.4 L1,-22.8'); pth(nice ? 'M-2.4,-19.4 Q0,-17.2 2.4,-19.4' : 'M-2.2,-18.6 Q0,-19.8 2.2,-18.6'); pth('M-4.6,-19.8 q0.9,0.9 1.8,0 M4.6,-19.8 q-0.9,0.9 -1.8,0'); }
+  else if (nice) { eyes(-22.4, 0.6); pth('M-2.2,-20 Q0,-17.8 2.2,-20'); }
+  else { pth('M-3,-23 L-1.2,-22.2 L-3,-21.4 M3,-23 L1.2,-22.2 L3,-21.4 M-3.2,-24.4 L-1,-25 M3.2,-24.4 L1,-25'); if (g < 0.6) pth('M-1.8,-18.8 q0.6,-0.8 1.2,0 t1.2,0 t1.2,0'); else { ctx.save(); const c = Math.round(255 - g * 95); ctx.fillStyle = 'rgb(' + c + ',' + Math.round(255 - g * 35) + ',' + Math.round(255 - g * 150) + ')'; const pf = 2.3 + Math.sin(clock * 18) * 0.3; dot(-3.4, -19.2, pf); dot(3.4, -19.2, pf); ctx.restore(); ctx.lineWidth = B; line(4, -16, 6.4, -15); line(6.4, -15, 1, -18.6); dot(0.4, -18.8, 1.3); ctx.lineWidth = T_; pth('M7.6,-27 q1.4,2 0,2.8 q-1.4,-0.8 0,-2.8 M-7.6,-24 q1.4,2 0,2.8 q-1.4,-0.8 0,-2.8'); } }
+  if (k.stun > 0) for (let i = 0; i < 3; i++) { const a = clock * 5 + i * 2.1, x = Math.cos(a) * 7, y = -36 + Math.sin(a) * 2; line(x - 1.6, y, x + 1.6, y); line(x, y - 1.6, x, y + 1.6); }
+  ctx.restore();
+}
 function drawThing2(o) {
+  if (o.t === 'launch') return drawLaunch(o);
   if (o.t === 'bowl') {
     const q = proj(o.x, o.y, 0); if (!q) return; shadow(q.x, q.y, 6 * q.s);
     if (o.boot) { ctx.save(); ctx.translate(q.x, q.y - 8 * q.s); ctx.rotate(o.l * 9); ctx.scale(q.s * 1.4, q.s * 1.4); ctx.lineWidth = lw(q.s) / q.s / 1.4; ctx.fillStyle = INK; pth('M-4,-9 L2,-9 L2,-1 L9,-1 L9,5 L-4,5 Z', 1); ctx.strokeStyle = '#fff'; line(-3, -5, 1, -5); line(-3, -2, 1, -2); ctx.restore(); return; }
@@ -2441,12 +2564,13 @@ function drawWorld() {
   ground.sort((a, b) => b.d - a.d);
   for (const { b } of ground) {
     if (b.drop) { if (!serene) drawDrop(b.x, b.y, 0, true, b.r); }
-    else if (b.shoe) { if (!serene) drawShoe(b.x, b.y, 0, b.r, b.kind); }
+    else if (b.shoe) { if (!serene) if (b.kind === 'prop') drawProp3(b.x, b.y, 0, 0); else drawShoe(b.x, b.y, 0, b.r, b.kind); }
     else if (serene) list.push(niceKid(b.x, b.y, b.kt, b));
     else drawRag(b.P, false, b.lump, b.tier, 0, b.sc, b);
   }
   for (const u of puddles) {
     ctx.save(); ctx.globalAlpha = Math.min(1, u.l); ctx.lineWidth = 0.8;
+    if (u.v) { area(circ(u.x, u.y, 24), '#b4cf6a', true); for (let i = 0; i < 5; i++) { const q = proj(u.x + Math.cos(i * 2.4 + u.x) * (5 + i * 3), u.y + Math.sin(i * 2.4 + u.x) * (5 + i * 3), 0); if (q) { ctx.beginPath(); ctx.ellipse(q.x, q.y, 1.9 * q.s, 1 * q.s, 0, 0, 6.3); ctx.stroke(); } } ctx.restore(); continue; }
     pool(u.x, u.y, 34, 0.08, 24); ctx.lineWidth = 0.6; for (let i = 0; i < 3; i++) ripple(u.x, u.y, 12 + i * 5, i * 2.1, i * 2.1 + 0.9);
     ctx.restore();
   }
@@ -2483,7 +2607,7 @@ function drawWorld() {
   if (serene) { for (const k of kids) if (seen(k.x, k.y)) list.push(niceKid(k.x, k.y, k.type, k)); for (const r of rags) list.push(niceKid(r.P[6], r.P[7], r.kt, r)); }
   else for (const k of kids) if (seen(k.x, k.y)) list.push({ x: k.x, y: k.y, f: isBig(k.type) ? () => drawBig(k) : k.type === 7 ? () => drawImp(k) : () => drawKid(k) });
   if (!serene) for (const r of rags) list.push({ x: r.P[6], y: r.P[7], f: () => drawRag(r.P, true, r.lump, r.tier, 0, r.sc, r) });
-  if (!serene) for (const f of flyers) list.push({ x: f.x, y: f.y, f: () => drawShoe(f.x, f.y, f.z, f.kind ? f.rot * 0.4 : f.rot, f.kind) });
+  if (!serene) for (const f of flyers) list.push({ x: f.x, y: f.y, f: () => f.kind === 'prop' ? drawProp3(f.x, f.y, f.z, f.rot) : drawShoe(f.x, f.y, f.z, f.kind ? f.rot * 0.4 : f.rot, f.kind) });
   if (!serene) for (const d of drops) list.push({ x: d.x, y: d.y, f: () => drawDrop(d.x, d.y, d.z, false) });
   if (!serene) for (const b of balls) list.push({ x: b.x, y: b.y, f: () => {
     const g = proj(b.x, b.y, 0), q = proj(b.x, b.y, 9); if (!g || !q) return;

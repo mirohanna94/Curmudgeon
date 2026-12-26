@@ -3,7 +3,7 @@
 // A list is one line per entry. Words in {curly brackets} are filled in by the game: leave them as they are.
 const TXT = {
   // ----- what the children shout -----
-  'shout.normal': ['Bludgeon that curmudgeon!', 'Get that old man!!', 'He smells like menthols!!!', 'My grandma hits harder than you!', 'Nice hat, grandpa!', 'Go back to the museum!', 'We\'re gonna get you!', 'Old geezer balls!', 'Get that granddad!', 'It\'s past your bedtime, geezer!!!', 'He\'s freaking ancient!', 'Is that Methuselah?', 'Ew, he\'s so gross!', 'I\'ve never seen anything like him!', 'Is he even allowed to be here?', 'I hope I never get that old!', 'Go back to your pyramid!', 'This guy\'s older than George Washington\'s dad!', 'This lady\'s 600 years old!', 'Ew, what is he wearing?', 'She smells like prune juice!', 'I bet her cookies taste bad!', 'Ew, her skin\'s like, all... bleh!'],
+  'shout.normal': ['Bludgeon that curmudgeon!', 'Get that old man!!', 'He smells like menthols!!!', 'My grandma hits harder than you!', 'Nice hat, grandpa!', 'We\'re gonna get you!', 'Old geezer balls!', 'Get that granddad!', 'It\'s past your bedtime, geezer!!!', 'He\'s freaking ancient!', 'Ew, he\'s so gross!', 'I\'ve never seen anything like him!', 'Is he even allowed to be here?', 'I hope I never get that old!', 'This lady\'s 600 years old!', 'Ew, what is he wearing?', 'She smells like prune juice!', 'I bet her cookies taste bad!', 'Ew, her skin\'s like, all... bleh!'],
   'shout.feral': ['RAAAGH!', 'I feel RAAAAGE', 'Bite his ankles!', 'I haven\'t eaten since recess!', 'He looks slow!', 'Mine! The hat is mine!'],
   'shout.horned': ['I will taste his elder blood.', 'Old bones break brittle.', 'We were never children.', 'Your pension is ours.', 'The park remembers you, old man.', 'Sit down. Forever.', 'We know about the ducks.'],
   'shout.rich': ['My daddy owns this park!', 'Do you know who my dad is?', 'You\'ll hear from our lawyers!', 'That coat is polyester!', 'I have a trust fund!'],
@@ -11,12 +11,19 @@ const TXT = {
   'shout.flying': ['I can see your bald spot!', 'You look even older from up here!', 'CAW.', 'The sky hates you too!'],
 
   'shout.yeller': ['LA LA LA LA LA!', 'HEY! HEY! HEY! HEY!', 'YOU SMELL!', 'BOOOOO!', 'WHY ARE YOU SO OLD?', 'AAAAAAAH!'],
+  'shout.nerd': ['Is that Methuselah?', 'Go back to your pyramid!', 'Go back to the museum!', 'This guy\'s older than George Washington\'s dad!', 'Technically, you\'re a fossil!', 'I carbon dated you!', 'Hold still, I\'m calibrating!', 'You had a pet mammoth!', 'It\'s just physics!'],
+  'shout.big': ['Wait for me!', 'Can\'t push ME over!', 'My hat goes WHIRRR!', 'I\'m coming! Hang on!'],
+  'shout.sick': ['I don\'t feel good...', 'I went on the roundabout nine times.', 'My tummy\'s gone funny.', 'Hurk.'],
+  'shout.disgust': ['EWWWWW!', 'It got on my SHOES!', 'He was SICK!', 'This is THEIR fault!'],
   'shout.tattle': ['I\'m telling!', 'MUUUUM!', 'You\'re going to be in so much trouble!'],
   'shout.parent': ['How dare you swat my boy?', 'My child is an angel!', 'I want to speak to whoever runs this park!', 'He was only playing!', 'Do you know what those braces cost?'],
   'shout.keeper': ['Park is closed.', 'Out. All of you.', 'I have a home to go to.'],
   'event.wall': 'They are holding hands. All of them. In a line.',
   'event.ring': 'Duck, duck, goose. He is the goose.',
   'event.pack': 'A birthday party lets out.',
+  'event.nerd': 'One of them is building something.',
+  'event.sick': 'That one has gone a funny colour.',
+  'event.puke': 'He\'s been sick. The others are furious about it.',
   'event.tell': 'She told. A parent is on the way.',
   'event.parent': 'Somebody\'s parent has seen what happened.',
   'closing': 'A bell rings. The park is closing, and the groundskeepers want everybody out.',
